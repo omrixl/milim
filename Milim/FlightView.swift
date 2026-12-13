@@ -99,6 +99,7 @@ struct FlightView: View {
 struct SettingsView: View {
     @EnvironmentObject var spotify: Spotify
     @EnvironmentObject var player: Player
+    @EnvironmentObject var remote: SpotifyRemote
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var busy = false
@@ -114,6 +115,12 @@ struct SettingsView: View {
                                 Spacer()
                                 Button("ניתוק", role: .destructive) { spotify.disconnect() }.font(Theme.font(15, .medium))
                             }
+                            if !spotify.libraryAccess {
+                                Text("כדי להוריד את המילים לכל השירים שלך, Spotify צריך לאשר גישה לשירים ולפלייליסטים. מתחברים שוב פעם אחת.")
+                                    .font(Theme.font(13)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                                PrimaryButton(title: busy ? "מתחבר…" : "להתחבר שוב", icon: "arrow.clockwise") { connect() }
+                                    .disabled(busy)
+                            }
                         } else {
                             VStack(alignment: .leading, spacing: 12) {
                                 step(1, "נכנסים ל-developer.spotify.com/dashboard ויוצרים אפליקציה (צריך Spotify Premium).")
@@ -127,7 +134,7 @@ struct SettingsView: View {
                                     }
                                 }
                                 .padding(12).background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
-                                step(3, "מסמנים Web API, שומרים, ומעתיקים לכאן את ה-Client ID:")
+                                step(3, "מסמנים Web API וגם iOS. בשדה Bundle ID של iOS כותבים com.omrixl.milim. שומרים, ומעתיקים לכאן את ה-Client ID:")
                                 TextField("", text: $spotify.clientId, prompt: Text("Client ID").foregroundStyle(Theme.text4))
                                     .font(.system(size: 15, design: .monospaced))
                                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -139,6 +146,26 @@ struct SettingsView: View {
                                     Text(error).font(Theme.font(13)).foregroundStyle(Color(hex: 0xFF8A8A))
                                 }
                             }
+                        }
+                    }
+
+                    section("בלי אינטרנט", icon: "airplane") {
+                        HStack {
+                            Chip(text: remote.connected ? "מחובר לאפליקציית Spotify" : (remote.linked ? "מחובר כשאפליקציית Spotify פתוחה" : "לא מחובר"),
+                                 dot: remote.connected ? Theme.sync : (remote.linked ? Theme.flight : Theme.text4))
+                            Spacer()
+                        }
+                        Text("חיבור ישיר לאפליקציית Spotify באייפון, כדי לדעת איזה שיר מתנגן גם בלי אינטרנט. לפי Spotify זה עובד עד 24 שעות מהפעם האחרונה שהיית באינטרנט. בחיבור הראשון Spotify נפתח, ואם שום דבר לא מתנגן הוא מפעיל את השיר האחרון.")
+                            .font(Theme.font(13)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                        if !remote.connected {
+                            PrimaryButton(title: remote.linked ? "להתחבר שוב לאפליקציית Spotify" : "חיבור לאפליקציית Spotify", icon: "iphone") {
+                                remote.configure(clientId: spotify.clientId) { [weak spotify] in await spotify?.currentAccessToken() }
+                                remote.link()
+                            }
+                            .disabled(spotify.clientId.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        if let e = remote.lastError {
+                            Text(e).font(Theme.font(13)).foregroundStyle(Color(hex: 0xFF8A8A))
                         }
                     }
 

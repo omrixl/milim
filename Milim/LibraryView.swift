@@ -4,10 +4,10 @@ struct LibraryView: View {
     @EnvironmentObject var store: LyricsStore
     @EnvironmentObject var player: Player
     @EnvironmentObject var spotify: Spotify
+    @EnvironmentObject var sync: LibrarySync
     @Binding var tab: Tab
     @State private var query = ""
     @State private var filter = Filter.all
-    @State private var prefetching = false
     @State private var showSearch = false
 
     enum Filter: String, CaseIterable { case all = "הכול", recent = "אחרונים", hebrew = "עברית", foreign = "לועזית" }
@@ -104,36 +104,49 @@ struct LibraryView: View {
     }
 
     private var prefetchCard: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "airplane.departure").font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Theme.flight)
-                .frame(width: 48, height: 48)
-                .background(Theme.flightBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text("לפני טיסה").font(Theme.font(16, .bold)).foregroundStyle(Theme.text)
-                Text("לשמור את המילים של 50 השירים האחרונים ששמעת").font(Theme.font(13)).foregroundStyle(Theme.text3)
-            }
-            Spacer(minLength: 0)
-            Button {
-                prefetching = true
-                Task {
-                    let r = await player.prefetchRecent()
-                    prefetching = false
-                    player.status = r.total == 0 ? "לא הצלחתי לקרוא את השירים האחרונים" : "נשמרו מילים ל-\(r.saved) מתוך \(r.total) שירים"
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Image(systemName: "arrow.down.circle.fill").font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Theme.flight)
+                    .frame(width: 48, height: 48)
+                    .background(Theme.flightBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("כל השירים שלך ב-Spotify").font(Theme.font(16, .bold)).foregroundStyle(Theme.text)
+                    Text(subtitle).font(Theme.font(13)).foregroundStyle(Theme.text3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            } label: {
-                Group {
-                    if prefetching { ProgressView().tint(Theme.ground) } else { Text("לשמור").font(Theme.font(14, .bold)) }
+                Spacer(minLength: 0)
+                if !sync.running {
+                    Button {
+                        if spotify.libraryAccess { sync.start() } else { player.status = "צריך להתחבר שוב ל-Spotify בהגדרות, כדי לאשר גישה לשירים שלך" }
+                    } label: {
+                        Text(sync.lastRun == nil ? "להוריד" : "לעדכן").font(Theme.font(14, .bold))
+                            .foregroundStyle(Theme.ground)
+                            .padding(.horizontal, 16).frame(height: 38)
+                            .background(Theme.flight, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!player.online)
+                    .opacity(player.online ? 1 : 0.5)
                 }
-                .foregroundStyle(Theme.ground)
-                .frame(width: 72, height: 38)
-                .background(Theme.flight, in: Capsule())
             }
-            .buttonStyle(.plain)
-            .disabled(prefetching || !player.online)
+            if sync.running {
+                ProgressView(value: sync.progress).tint(Theme.flight)
+                Text("אפשר להמשיך להשתמש באפליקציה. כדאי להשאיר אותה פתוחה עד הסוף.")
+                    .font(Theme.font(12)).foregroundStyle(Theme.text4)
+            }
         }
         .padding(14)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var subtitle: String {
+        if sync.running {
+            return sync.total > 0 ? "מוריד מילים: \(sync.done) מתוך \(sync.total)" : (sync.phase.isEmpty ? "מתחיל…" : sync.phase)
+        }
+        if !spotify.libraryAccess { return "צריך להתחבר שוב ל-Spotify כדי להוריד את המילים לכל השירים שלך" }
+        if let s = sync.lastSummary { return s }
+        return "המילים לשירים שאהבת, לפלייליסטים ולאלבומים, כדי שיופיעו גם בלי אינטרנט"
     }
 }
 

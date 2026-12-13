@@ -27,6 +27,7 @@ struct FieldBackground: View {
 struct NowPlayingView: View {
     @EnvironmentObject var player: Player
     @EnvironmentObject var spotify: Spotify
+    @EnvironmentObject var remote: SpotifyRemote
     @Binding var showSettings: Bool
     @Binding var tab: Tab
     @State private var showSearch = false
@@ -56,7 +57,7 @@ struct NowPlayingView: View {
     private var header: some View {
         HStack {
             Chip(text: player.source == .none && spotify.connected ? "מחובר ל-Spotify" : player.source.label,
-                 dot: player.source == .none ? Theme.text4 : (player.online || player.source != .spotify ? Theme.sync : Theme.flight))
+                 dot: player.source == .none ? Theme.text4 : (player.online || player.direct || player.source != .spotify ? Theme.sync : Theme.flight))
             Spacer()
             CarToggle()
             RoundIcon(systemName: "gearshape.fill", label: "הגדרות") { showSettings = true }
@@ -115,9 +116,13 @@ struct NowPlayingView: View {
                 EmptyCard(icon: "link", title: "בוא נחבר את Spotify",
                           text: "ככה אדע איזה שיר מתנגן ואציג את המילים שלו בזמן.")
                 PrimaryButton(title: "לחיבור", icon: "arrow.left") { showSettings = true }
-            } else if !player.online {
+            } else if !player.online && remote.linked && !remote.connected {
                 EmptyCard(icon: "airplane", title: "אין אינטרנט כרגע",
-                          text: "בלי אינטרנט Spotify לא מספר לי מה מתנגן. בוחרים שיר ששמרת ומתחילים אותו יחד עם המוזיקה.")
+                          text: "פותחים את Spotify ומפעילים שיר, ואני אתחבר אליו ישירות. אפשר גם לבחור שיר ששמרת ולהתחיל אותו ידנית.")
+                PrimaryButton(title: "למצב טיסה", icon: "airplane", color: Theme.flight) { tab = .flight }
+            } else if !player.online && !remote.connected {
+                EmptyCard(icon: "airplane", title: "אין אינטרנט כרגע",
+                          text: "בלי אינטרנט Spotify לא מספר לי מה מתנגן, אלא אם מחברים אותי לאפליקציית Spotify בהגדרות. בינתיים בוחרים שיר ששמרת ומתחילים אותו יחד עם המוזיקה.")
                 PrimaryButton(title: "למצב טיסה", icon: "airplane", color: Theme.flight) { tab = .flight }
             } else {
                 EmptyCard(icon: "play.circle", title: "שום דבר לא מתנגן",

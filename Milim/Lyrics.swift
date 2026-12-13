@@ -108,45 +108,68 @@ final class LyricsStore: ObservableObject {
         persist()
     }
 
+    private var writeScheduled = false
+
+    /// Writes the library to disk, at most once a second, so a big download doesn't rewrite it per song.
     private func persist() {
-        let list = songs
-        let url = fileURL
-        Task.detached(priority: .utility) {
-            if let data = try? JSONEncoder().encode(list) {
-                try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            }
+        guard !writeScheduled else { return }
+        writeScheduled = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            writeScheduled = false
+            let list = songs
+            let url = fileURL
+            await Task.detached(priority: .utility) {
+                if let data = try? JSONEncoder().encode(list) {
+                    try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                }
+            }.value
         }
     }
 
     /// Finds lyrics: phone first, then LRCLIB. Saves what it finds.
     func lyrics(title: String, artist: String, album: String?, duration: Double, spotifyId: String?) async -> Song? {
+        if case .found(let s) = await fetch(title: title, artist: artist, album: album, duration: duration, spotifyId: spotifyId) {
+            return s
+        }
+        return nil
+    }
+
+    /// Like `lyrics`, but says whether a missing song is really missing or the network failed.
+    func fetch(title: String, artist: String, album: String?, duration: Double, spotifyId: String?) async -> LRCLib.Fetch {
         let key = LRC.key(artist: artist, title: title)
         if var s = cached(key: key, spotifyId: spotifyId) {
             if s.spotifyId == nil, let id = spotifyId { s.spotifyId = id; save(s) }
-            return s
+            return .found(s)
         }
-        if missing.contains(key) { return nil }
-        var found = await LRCLib.get(title: title, artist: artist, album: album, duration: duration)
-        if found == nil || found?.hasSynced == false,
-           let better = await LRCLib.bestMatch(title: title, artist: artist, duration: duration),
-           better.hasSynced || found == nil {
-            found = better
+        if missing.contains(key) { return .none }
+        var result = await LRCLib.get(title: title, artist: artist, album: album, duration: duration)
+        if case .failed = result { return .failed }
+        if result.song?.hasSynced != true {
+            let better = await LRCLib.bestMatch(title: title, artist: artist, duration: duration)
+            if let b = better.song, b.hasSynced || result.song == nil { result = .found(b) }
+            else if case .failed = better, result.song == nil { return .failed }
         }
-        if var s = found {
-            s.key = key
-            s.title = title
-            s.artist = artist
-            s.spotifyId = spotifyId
-            save(s)
-            return s
+        guard var s = result.song else {
+            missing.insert(key)
+            return .none
         }
-        missing.insert(key)
-        return nil
+        s.key = key
+        s.title = title
+        s.artist = artist
+        s.spotifyId = spotifyId
+        save(s)
+        return .found(s)
     }
 }
 
 /// lrclib.net: free, open lyrics database with time-synced lyrics.
 enum LRCLib {
+    enum Fetch {
+        case found(Song), none, failed
+        var song: Song? { if case .found(let s) = self { return s }; return nil }
+    }
+
     struct Item: Decodable {
         let trackName: String?
         let artistName: String?
@@ -157,14 +180,19 @@ enum LRCLib {
         let syncedLyrics: String?
     }
 
-    private static func request(_ path: String, _ query: [URLQueryItem]) async -> Data? {
+    /// The answer and its status code; code 0 means the request never got an answer.
+    private static func send(_ path: String, _ query: [URLQueryItem]) async -> (Data?, Int) {
         var c = URLComponents(string: "https://lrclib.net/api/" + path)!
         c.queryItems = query
         var r = URLRequest(url: c.url!, timeoutInterval: 12)
         r.setValue("Milim/1.0 (https://github.com/omrixl/milim)", forHTTPHeaderField: "User-Agent")
-        guard let (data, resp) = try? await URLSession.shared.data(for: r),
-              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return data
+        guard let (data, resp) = try? await URLSession.shared.data(for: r) else { return (nil, 0) }
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        return (code == 200 ? data : nil, code)
+    }
+
+    private static func request(_ path: String, _ query: [URLQueryItem]) async -> Data? {
+        await send(path, query).0
     }
 
     static func song(from i: Item) -> Song {
@@ -176,13 +204,15 @@ enum LRCLib {
                     instrumental: i.instrumental ?? false, spotifyId: nil, savedAt: Date())
     }
 
-    static func get(title: String, artist: String, album: String?, duration: Double) async -> Song? {
+    static func get(title: String, artist: String, album: String?, duration: Double) async -> Fetch {
         var q = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
         if let a = album, !a.isEmpty { q.append(URLQueryItem(name: "album_name", value: a)) }
         if duration > 0 { q.append(URLQueryItem(name: "duration", value: String(Int(duration.rounded())))) }
-        guard let d = await request("get", q), let i = try? JSONDecoder().decode(Item.self, from: d) else { return nil }
+        let (d, code) = await send("get", q)
+        if code == 404 { return .none }
+        guard let d, let i = try? JSONDecoder().decode(Item.self, from: d) else { return .failed }
         let s = song(from: i)
-        return (s.hasSynced || s.plain != nil || s.instrumental) ? s : nil
+        return (s.hasSynced || s.plain != nil || s.instrumental) ? .found(s) : .none
     }
 
     static func search(_ text: String) async -> [Song] {
@@ -191,12 +221,13 @@ enum LRCLib {
         return items.map(song(from:))
     }
 
-    static func bestMatch(title: String, artist: String, duration: Double) async -> Song? {
-        guard let d = await request("search", [URLQueryItem(name: "track_name", value: title),
-                                               URLQueryItem(name: "artist_name", value: artist)]),
-              let items = try? JSONDecoder().decode([Item].self, from: d) else { return nil }
+    static func bestMatch(title: String, artist: String, duration: Double) async -> Fetch {
+        let (d, _) = await send("search", [URLQueryItem(name: "track_name", value: title),
+                                           URLQueryItem(name: "artist_name", value: artist)])
+        guard let d, let items = try? JSONDecoder().decode([Item].self, from: d) else { return .failed }
         let list = items.map(song(from:))
         let close = { (s: Song) in duration <= 0 || abs(s.duration - duration) <= 6 }
-        return list.first { $0.hasSynced && close($0) } ?? list.first { $0.hasSynced } ?? list.first { $0.plain != nil }
+        let pick = list.first { $0.hasSynced && close($0) } ?? list.first { $0.hasSynced } ?? list.first { $0.plain != nil }
+        return pick.map { .found($0) } ?? .none
     }
 }

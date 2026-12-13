@@ -5,13 +5,19 @@ struct MilimApp: App {
     @StateObject private var store: LyricsStore
     @StateObject private var spotify: Spotify
     @StateObject private var player: Player
+    @StateObject private var remote: SpotifyRemote
+    @StateObject private var sync: LibrarySync
 
     init() {
         let store = LyricsStore()
         let spotify = Spotify()
+        let remote = SpotifyRemote()
+        remote.configure(clientId: spotify.clientId) { [weak spotify] in await spotify?.currentAccessToken() }
         _store = StateObject(wrappedValue: store)
         _spotify = StateObject(wrappedValue: spotify)
-        _player = StateObject(wrappedValue: Player(store: store, spotify: spotify))
+        _remote = StateObject(wrappedValue: remote)
+        _sync = StateObject(wrappedValue: LibrarySync(store: store, spotify: spotify))
+        _player = StateObject(wrappedValue: Player(store: store, spotify: spotify, remote: remote))
     }
 
     var body: some Scene {
@@ -20,6 +26,8 @@ struct MilimApp: App {
                 .environmentObject(store)
                 .environmentObject(spotify)
                 .environmentObject(player)
+                .environmentObject(remote)
+                .environmentObject(sync)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he"))
                 .preferredColorScheme(.dark)
@@ -32,6 +40,9 @@ enum Tab: Hashable { case library, now, flight }
 
 struct RootView: View {
     @EnvironmentObject var player: Player
+    @EnvironmentObject var remote: SpotifyRemote
+    @EnvironmentObject var sync: LibrarySync
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: Tab = .now
     @State private var showSettings = false
 
@@ -51,6 +62,14 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .overlay(alignment: .top) { StatusToast() }
         .onAppear { if !player.spotify.connected && player.spotify.clientId.isEmpty { showSettings = true } }
+        .onOpenURL { url in _ = remote.handle(url: url) }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            remote.configure(clientId: player.spotify.clientId) { [weak spotify = player.spotify] in await spotify?.currentAccessToken() }
+            remote.attempt(force: true)
+            sync.runIfDue(online: player.online)
+        }
+        .onChange(of: player.online) { _, online in sync.runIfDue(online: online) }
     }
 }
 

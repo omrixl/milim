@@ -25,6 +25,7 @@ enum LyricsState: Equatable { case idle, loading, found, notFound }
 final class Player: ObservableObject {
     let store: LyricsStore
     let spotify: Spotify
+    let remote: SpotifyRemote
 
     @Published private(set) var source: Source = .none
     @Published private(set) var track: Track?
@@ -33,6 +34,8 @@ final class Player: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var online = true
     @Published private(set) var lineIndex = -1
+    /// The song comes straight from the Spotify app on the phone, which works without internet.
+    @Published private(set) var direct = false
     @Published var status: String?
     @Published var carMode: Bool { didSet { UserDefaults.standard.set(carMode, forKey: "carMode"); carModeChanged() } }
     @Published var useAppleMusic: Bool { didSet { UserDefaults.standard.set(useAppleMusic, forKey: "useAppleMusic") } }
@@ -48,10 +51,12 @@ final class Player: ObservableObject {
     private var lastPushed: LyricsActivityAttributes.ContentState?
     private let keepAlive = KeepAlive()
     private var loadingKey: String?
+    private var lastRemoteRefresh = Date.distantPast
 
-    init(store: LyricsStore, spotify: Spotify) {
+    init(store: LyricsStore, spotify: Spotify, remote: SpotifyRemote) {
         self.store = store
         self.spotify = spotify
+        self.remote = remote
         carMode = UserDefaults.standard.bool(forKey: "carMode")
         useAppleMusic = UserDefaults.standard.bool(forKey: "useAppleMusic")
         globalOffset = UserDefaults.standard.double(forKey: "offset")
@@ -118,9 +123,27 @@ final class Player: ObservableObject {
     private func poll() async {
         if source == .manual { return }
         if useAppleMusic, let np = appleMusicNow(), np.isPlaying || source == .appleMusic {
+            direct = false
             await apply(np, from: .appleMusic)
             return
         }
+        // The Spotify app on the phone first: it needs no internet and knows the exact position.
+        if remote.connected {
+            if Date().timeIntervalSince(lastRemoteRefresh) > 15 {
+                lastRemoteRefresh = Date()
+                remote.refresh()
+            }
+            direct = true
+            if let np = remote.nowPlaying {
+                await apply(np, from: .spotify)
+            } else {
+                source = .spotify
+                isPlaying = false
+            }
+            return
+        }
+        direct = false
+        if remote.linked { remote.attempt() }
         guard spotify.connected, online else {
             if source != .none, !spotify.connected { source = .none }
             return

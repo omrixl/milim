@@ -45,9 +45,10 @@ enum Keychain {
 }
 
 enum SpotifyError: LocalizedError {
-    case noClientId, cancelled, badResponse(String)
+    case noClientId, cancelled, badResponse(String), needsReconnect
     var errorDescription: String? {
         switch self {
+        case .needsReconnect: return "צריך להתחבר שוב ל-Spotify כדי לאשר גישה לשירים שלך"
         case .noClientId: return "צריך להדביק קודם את ה-Client ID מ-Spotify"
         case .cancelled: return "החיבור בוטל"
         case .badResponse(let s): return "Spotify לא אישר את החיבור: \(s)"
@@ -59,16 +60,20 @@ enum SpotifyError: LocalizedError {
 @MainActor
 final class Spotify: NSObject, ObservableObject, ASWebAuthenticationPresentationContextProviding {
     static let redirect = "milim://callback"
-    private struct Tokens: Codable { var access: String; var refresh: String; var expires: Date }
+    private struct Tokens: Codable { var access: String; var refresh: String; var expires: Date; var scope: String? }
+    static let scopes = "user-read-currently-playing user-read-playback-state user-read-recently-played user-library-read playlist-read-private playlist-read-collaborative app-remote-control"
 
     @Published var clientId: String {
         didSet { UserDefaults.standard.set(clientId.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "spotifyClientId") }
     }
     @Published private(set) var connected = false
+    /// True when the saved connection can read the user's songs and playlists.
+    @Published private(set) var libraryAccess = false
     private var tokens: Tokens? {
         didSet {
             Keychain.set(tokens.flatMap { try? JSONEncoder().encode($0) }, for: "spotify")
             connected = tokens != nil
+            libraryAccess = tokens?.scope?.contains("user-library-read") == true
         }
     }
     private var session: ASWebAuthenticationSession?
@@ -79,6 +84,7 @@ final class Spotify: NSObject, ObservableObject, ASWebAuthenticationPresentation
         if let d = Keychain.get("spotify"), let t = try? JSONDecoder().decode(Tokens.self, from: d) {
             tokens = t
             connected = true
+            libraryAccess = t.scope?.contains("user-library-read") == true
         }
     }
 
@@ -99,7 +105,7 @@ final class Spotify: NSObject, ObservableObject, ASWebAuthenticationPresentation
             .init(name: "redirect_uri", value: Self.redirect),
             .init(name: "code_challenge_method", value: "S256"),
             .init(name: "code_challenge", value: challenge),
-            .init(name: "scope", value: "user-read-currently-playing user-read-playback-state user-read-recently-played"),
+            .init(name: "scope", value: Self.scopes),
         ]
         let callback: URL = try await withCheckedThrowingContinuation { cont in
             let s = ASWebAuthenticationSession(url: c.url!, callbackURLScheme: "milim") { url, error in
@@ -128,12 +134,12 @@ final class Spotify: NSObject, ObservableObject, ASWebAuthenticationPresentation
         r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         r.httpBody = form.map { "\($0.key)=\($0.value.formEncoded)" }.joined(separator: "&").data(using: .utf8)
         let (data, resp) = try await URLSession.shared.data(for: r)
-        struct R: Decodable { let access_token: String; let refresh_token: String?; let expires_in: Double }
+        struct R: Decodable { let access_token: String; let refresh_token: String?; let expires_in: Double; let scope: String? }
         guard (resp as? HTTPURLResponse)?.statusCode == 200, let t = try? JSONDecoder().decode(R.self, from: data) else {
             throw SpotifyError.badResponse(String(data: data, encoding: .utf8) ?? "")
         }
         return Tokens(access: t.access_token, refresh: t.refresh_token ?? keepRefresh ?? "",
-                      expires: Date().addingTimeInterval(t.expires_in - 60))
+                      expires: Date().addingTimeInterval(t.expires_in - 60), scope: t.scope ?? tokens?.scope)
     }
 
     private func accessToken() async throws -> String {
@@ -150,11 +156,94 @@ final class Spotify: NSObject, ObservableObject, ASWebAuthenticationPresentation
         }
     }
 
+    /// A fresh Web API token, used also to link with the Spotify app on the phone.
+    func currentAccessToken() async -> String? { try? await accessToken() }
+
     private func get(_ path: String) async throws -> (Data, Int) {
-        var r = URLRequest(url: URL(string: "https://api.spotify.com/v1/" + path)!, timeoutInterval: 8)
-        r.setValue("Bearer " + (try await accessToken()), forHTTPHeaderField: "Authorization")
-        let (d, resp) = try await URLSession.shared.data(for: r)
-        return (d, (resp as? HTTPURLResponse)?.statusCode ?? 0)
+        let url = path.hasPrefix("https://") ? URL(string: path)! : URL(string: "https://api.spotify.com/v1/" + path)!
+        for attempt in 0..<4 {
+            var r = URLRequest(url: url, timeoutInterval: 12)
+            r.setValue("Bearer " + (try await accessToken()), forHTTPHeaderField: "Authorization")
+            let (d, resp) = try await URLSession.shared.data(for: r)
+            let http = resp as? HTTPURLResponse
+            if http?.statusCode == 429, attempt < 3 {
+                let wait = Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? Double(3 * (attempt + 1))
+                try await Task.sleep(for: .seconds(min(wait, 30)))
+                continue
+            }
+            return (d, http?.statusCode ?? 0)
+        }
+        return (Data(), 429)
+    }
+
+    /// Reads every page of a list from the Web API.
+    private func all<T>(_ path: String, _ pick: (Data) -> ([T], String?)?) async throws -> [T] {
+        var out: [T] = []
+        var next: String? = path
+        while let p = next {
+            let (d, code) = try await get(p)
+            if code == 401 || code == 403 { throw SpotifyError.needsReconnect }
+            guard code == 200, let page = pick(d) else { break }
+            out += page.0
+            next = page.1
+        }
+        return out
+    }
+
+    /// Every song the user keeps in Spotify: Liked Songs, their playlists and saved albums.
+    /// Spotify doesn't tell apps which songs are downloaded, and downloads come from these.
+    func libraryTracks(phase: @escaping (String) -> Void) async throws -> [Track] {
+        guard libraryAccess else { throw SpotifyError.needsReconnect }
+        struct Saved: Decodable { let items: [Item]; let next: String?
+            struct Item: Decodable { let track: LooseTrack? } }
+        phase("קורא את השירים שאהבת…")
+        let liked = try await all("me/tracks?limit=50") { d -> ([Track], String?)? in
+            guard let r = try? JSONDecoder().decode(Saved.self, from: d) else { return nil }
+            return (r.items.compactMap { $0.track?.value?.track }, r.next)
+        }
+
+        struct Lists: Decodable { let items: [PL?]; let next: String?
+            struct PL: Decodable { let id: String } }
+        phase("קורא את הפלייליסטים…")
+        let lists = (try? await all("me/playlists?limit=50") { d -> ([String], String?)? in
+            guard let r = try? JSONDecoder().decode(Lists.self, from: d) else { return nil }
+            return (r.items.compactMap { $0?.id }, r.next)
+        }) ?? []
+        struct PItems: Decodable { let items: [Item]; let next: String?
+            struct Item: Decodable { let item: LooseTrack?; let track: LooseTrack? } }
+        var fromLists: [Track] = []
+        for (i, id) in lists.enumerated() {
+            phase("קורא פלייליסט \(i + 1) מתוך \(lists.count)…")
+            // Playlists you only follow can be closed to apps; those are skipped.
+            let items = (try? await all("playlists/\(id)/items?limit=50&additional_types=track") { d -> ([Track], String?)? in
+                guard let r = try? JSONDecoder().decode(PItems.self, from: d) else { return nil }
+                return (r.items.compactMap { ($0.item?.value ?? $0.track?.value)?.track }, r.next)
+            }) ?? []
+            fromLists += items
+        }
+
+        struct Albums: Decodable { let items: [Item]; let next: String?
+            struct Item: Decodable { let album: Album? }
+            struct Album: Decodable { let name: String?; let tracks: Tracks? }
+            struct Tracks: Decodable { let items: [LooseTrack] } }
+        phase("קורא את האלבומים…")
+        let albums = (try? await all("me/albums?limit=50") { d -> ([Track], String?)? in
+            guard let r = try? JSONDecoder().decode(Albums.self, from: d) else { return nil }
+            let list = r.items.flatMap { item in
+                (item.album?.tracks?.items ?? []).compactMap { $0.value?.track.map { t in
+                    var t = t; if t.album == nil { t.album = item.album?.name }; return t } }
+            }
+            return (list, r.next)
+        }) ?? []
+
+        var seen = Set<String>()
+        return (liked + fromLists + albums).filter { seen.insert($0.id).inserted }
+    }
+
+    /// Decodes a track, or nothing for episodes and local files, without failing the whole page.
+    private struct LooseTrack: Decodable {
+        let value: APITrack?
+        init(from decoder: Decoder) throws { value = try? APITrack(from: decoder) }
     }
 
     private struct APITrack: Decodable {
