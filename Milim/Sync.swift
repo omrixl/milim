@@ -83,13 +83,13 @@ final class LibrarySync: ObservableObject {
         var next = 0
 
         // Four songs at a time keeps it quick without overloading the free lyrics service.
-        let store = self.store
+        let lyrics = self.store
         await withTaskGroup(of: (String, LRCLib.Fetch).self) { group in
             while next < min(4, todo.count) {
                 let t = todo[next]
                 next += 1
                 group.addTask {
-                    (t.id, await store.fetch(title: t.title, artist: t.artist, album: t.album,
+                    (t.id, await lyrics.fetch(title: t.title, artist: t.artist, album: t.album,
                                              duration: t.duration, spotifyId: t.id))
                 }
             }
@@ -106,7 +106,7 @@ final class LibrarySync: ObservableObject {
                     let t = todo[next]
                     next += 1
                     group.addTask {
-                        (t.id, await store.fetch(title: t.title, artist: t.artist, album: t.album,
+                        (t.id, await lyrics.fetch(title: t.title, artist: t.artist, album: t.album,
                                                  duration: t.duration, spotifyId: t.id))
                     }
                 }
