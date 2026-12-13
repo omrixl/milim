@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="מילים">
+<meta name="theme-color" content="#2a1d5c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<title>מילים</title>
+<style>
+  :root {
+    --ground:#0d0b16; --field:#2a1d5c; --circA:#3b2a80; --circB:#1f1647;
+    --acc:#b8b2ff; --fg:#f5f3ff; --fg2:#cfc8ff; --fg3:#a49fc2; --fg4:#8f89ad; --past:#5d5878;
+    --panel:#1b1830; --sync:#8dffb6; --flight:#ffd36e; --flightBg:#2a1d00;
+    --glass:#ffffff1f; --hair:#ffffff14;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--ground); color:var(--fg);
+    font-family:Rubik,"Heebo",-apple-system,"Segoe UI",Arial,sans-serif; -webkit-tap-highlight-color:transparent;
+    -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; position:relative; overflow:hidden; }
+  button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+  svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  .field { position:absolute; top:0; left:0; right:0; height:calc(330px + env(safe-area-inset-top)); background:var(--field); overflow:hidden; z-index:0;
+    -webkit-mask-image:linear-gradient(#000 72%, transparent); mask-image:linear-gradient(#000 72%, transparent); }
+  .field::before, .field::after { content:""; position:absolute; border-radius:50%; }
+  .field::before { width:300px; height:300px; background:var(--circA); top:-110px; left:-90px; }
+  .field::after { width:220px; height:220px; background:var(--circB); bottom:-80px; right:-70px; }
+
+  header, .songrow, #lyrics, .progress, nav { position:relative; z-index:1; }
+  header { display:flex; align-items:center; gap:8px; padding:calc(env(safe-area-inset-top) + 14px) 22px 0; }
+  .chip { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:500; color:#e6e2ff; background:var(--glass); padding:7px 12px; border-radius:99px; white-space:nowrap; }
+  .chip .dot { width:7px; height:7px; border-radius:99px; background:var(--fg4); }
+  .chip.on .dot { background:var(--sync); }
+  .chip.off .dot { background:var(--flight); }
+  header .sp { flex:1; }
+  .round { width:44px; height:44px; border-radius:99px; background:var(--glass); color:#fff; display:flex; align-items:center; justify-content:center; }
+
+  .songrow { display:flex; align-items:center; gap:16px; padding:24px 22px 0; cursor:pointer; }
+  .cover { width:76px; height:76px; flex:none; border-radius:18px; background:#ff8a5c; position:relative; overflow:hidden; }
+  .cover i { position:absolute; display:block; }
+  .cover i:nth-child(1) { width:60px; height:60px; border-radius:99px; background:#ffd36e; top:-14px; right:-10px; }
+  .cover i:nth-child(2) { width:100%; height:30px; background:#7a2e52; bottom:0; }
+  .songrow .t { min-width:0; }
+  #song { font-size:24px; font-weight:800; line-height:1.1; letter-spacing:-.3px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  #artist { font-size:15px; color:var(--fg2); margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  #lyrics { flex:1; overflow-y:auto; padding:22vh 26px 40vh; scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(transparent, #000 8%, #000 80%, transparent); mask-image:linear-gradient(transparent, #000 8%, #000 80%, transparent); }
+  #lyrics::-webkit-scrollbar { display:none; }
+  .line { font-size:22px; line-height:1.3; font-weight:700; color:var(--fg4); margin:0 0 18px; cursor:pointer; transition:color .3s, font-size .3s; }
+  .line.past { color:var(--past); }
+  .line.cur { color:#fff; font-size:33px; font-weight:800; line-height:1.2; letter-spacing:-.4px; }
+  .manual .line.cur { box-shadow:inset -4px 0 0 var(--flight); padding-right:14px; }
+  .line.gap { font-size:20px; }
+  .msg { color:var(--fg3); font-size:17px; line-height:1.6; margin:0; }
+
+  .progress { padding:0 26px 12px; direction:ltr; }
+  .bar { height:4px; border-radius:99px; background:#ffffff24; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); border-radius:99px; transition:width .5s linear; }
+  .times { display:flex; justify-content:space-between; font-size:12px; color:var(--fg3); margin-top:8px; font-variant-numeric:tabular-nums; }
+  .progress.hide { visibility:hidden; }
+
+  nav { display:flex; justify-content:space-around; padding:6px 12px calc(env(safe-area-inset-bottom) + 10px); border-top:1px solid var(--hair); background:#0d0b16f0; }
+  nav button { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:64px; min-height:48px; padding-top:10px; color:var(--fg3); font-size:12px; }
+  nav button.on { color:#fff; font-weight:500; }
+  nav svg.i { width:22px; height:22px; }
+
+  .sheet { position:fixed; inset:0; background:#05040bb3; display:none; align-items:flex-end; z-index:10; }
+  .sheet.open { display:flex; animation:fade .2s; }
+  .sheet .in { background:var(--ground); width:100%; max-height:88vh; overflow-y:auto; border-radius:26px 26px 0 0; padding:22px 20px calc(env(safe-area-inset-bottom) + 24px);
+    border-top:1px solid var(--hair); animation:up .28s cubic-bezier(.2,.8,.2,1); }
+  @keyframes up { from { transform:translateY(40px); opacity:.4 } }
+  @keyframes fade { from { opacity:0 } }
+  .sheet h2 { margin:0 0 4px; font-size:28px; font-weight:800; letter-spacing:-.3px; }
+  .sheet .sub { color:var(--fg3); font-size:14px; margin:0 0 16px; }
+  .field-in { width:100%; font:inherit; font-size:16px; padding:0 16px; height:50px; border-radius:16px; border:0; background:var(--panel); color:var(--fg); outline:none; }
+  .field-in::placeholder { color:var(--fg4); }
+  .field-in:focus { box-shadow:0 0 0 2px var(--acc); }
+  .card { background:var(--panel); border-radius:20px; padding:18px; margin-top:16px; }
+  .card h3 { margin:0 0 12px; font-size:17px; }
+  .card .field-in { background:var(--ground); }
+  .step { display:flex; gap:10px; align-items:flex-start; font-size:14px; color:var(--fg2); line-height:1.6; margin:10px 0; }
+  .step b { flex:none; width:22px; height:22px; border-radius:99px; background:var(--acc); color:var(--ground); font-size:13px; display:flex; align-items:center; justify-content:center; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; border-radius:16px; background:var(--panel); color:var(--fg); font-weight:700; font-size:16px; margin-top:12px; }
+  .btn.primary { background:var(--acc); color:var(--ground); }
+  .btn.ghost { background:transparent; color:var(--fg3); font-weight:500; }
+  .card .btn:not(.primary) { background:var(--ground); }
+  .row2 { display:flex; gap:10px; } .row2 .btn { flex:1; }
+  .list .item { display:flex; align-items:center; gap:14px; padding:10px 2px; cursor:pointer; border-radius:14px; }
+  .list .item:active { background:var(--panel); }
+  .list .item .cover { width:52px; height:52px; border-radius:12px; }
+  .list .item .cover i:nth-child(1) { width:40px; height:40px; }
+  .list .item .cover i:nth-child(2) { height:20px; }
+  .list .item .tx { flex:1; min-width:0; }
+  .list .item .tx div { font-weight:700; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .list .item .tx small { display:block; color:var(--fg3); font-size:14px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .list .item .ok { color:var(--sync); font-size:13px; white-space:nowrap; } .list .item .no { color:var(--fg4); font-size:12px; white-space:nowrap; }
+  .note { color:var(--fg3); font-size:13px; line-height:1.55; margin:12px 0 0; }
+  code { direction:ltr; unicode-bidi:embed; background:var(--ground); padding:3px 8px; border-radius:8px; font-size:14px; color:var(--fg); }
+  .prefetch { display:flex; align-items:center; gap:14px; }
+  .prefetch .ic { width:48px; height:48px; flex:none; border-radius:14px; background:var(--flightBg); color:var(--flight); display:flex; align-items:center; justify-content:center; }
+  .prefetch .tx { flex:1; } .prefetch .tx div { font-weight:700; } .prefetch .tx small { color:var(--fg3); font-size:13px; }
+  .prefetch button { background:var(--flight); color:var(--ground); font-weight:700; border-radius:99px; padding:9px 16px; font-size:14px; }
+
+  #sheetManual { background:transparent; pointer-events:none; }
+  #sheetManual .in { pointer-events:auto; background:#14111fef; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); padding-top:16px; box-shadow:0 -10px 40px #0008; }
+  .banner { display:flex; align-items:center; gap:10px; background:var(--flightBg); color:var(--flight); border-radius:14px; padding:0 16px; height:44px; font-weight:700; font-size:14px; }
+  .banner span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .banner .sp { flex:1; }
+  .banner button { color:var(--flight); font-size:13px; font-weight:500; white-space:nowrap; }
+  .ctrls { display:flex; align-items:center; justify-content:center; gap:34px; margin:18px 0 6px; direction:ltr; }
+  .ctrls .sk { width:54px; height:54px; border-radius:99px; background:var(--panel); color:var(--fg); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+  .ctrls .play { width:78px; height:78px; border-radius:99px; background:var(--flight); color:var(--ground); display:flex; align-items:center; justify-content:center; box-shadow:0 8px 30px #ffd36e55; }
+  .ctrls .play svg { width:30px; height:30px; fill:currentColor; }
+  .tip { text-align:center; color:var(--fg3); font-size:13px; margin:6px 0 0; }
+
+  .toast { position:fixed; top:calc(env(safe-area-inset-top) + 10px); left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--hair); color:var(--fg); padding:11px 16px; border-radius:99px; font-size:14px; font-weight:500; z-index:20; opacity:0; transition:opacity .25s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; }
+  @media (min-width:600px) { body { max-width:460px; margin:0 auto; box-shadow:0 0 0 1px var(--hair); } .sheet .in { max-width:460px; margin:0 auto; } }
+</style>
+</head>
+<body>
+<div class="field" aria-hidden="true"></div>
+
+<header>
+  <span class="chip" id="srcChip"><span class="dot"></span><span id="src">—</span></span>
+  <span class="chip" id="netChip"><span class="dot"></span><span id="net">—</span></span>
+  <span class="sp"></span>
+  <button class="round" id="btnSettings" aria-label="הגדרות">
+    <svg class="i" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></svg>
+  </button>
+</header>
+
+<div class="songrow" id="songRow">
+  <div class="cover" id="cover" aria-hidden="true"><i></i><i></i></div>
+  <div class="t">
+    <div id="song">מילים</div>
+    <div id="artist">אין שיר</div>
+  </div>
+</div>
+
+<div id="lyrics"><p class="msg" id="hint">טוען…</p></div>
+
+<div class="progress hide" id="progress">
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="times"><span id="tNow">0:00</span><span id="tDur">0:00</span></div>
+</div>
+
+<nav>
+  <button id="btnLibrary"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/><circle cx="18" cy="17" r="3"/></svg>השירים שלי</button>
+  <button id="btnNow" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>מתנגן</button>
+  <button id="btnSearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>חיפוש</button>
+</nav>
+
+<div class="sheet" id="sheetLibrary"><div class="in">
+  <h2>השירים שלי</h2>
+  <p class="sub">עובדים גם בלי אינטרנט</p>
+  <input class="field-in" id="libFilter" placeholder="חיפוש שיר או אמן">
+  <div class="card prefetch">
+    <div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M2 21h20"/><path d="M3 13l3 1 3-2-4-5 2-1 6 4 5-3a2 2 0 0 1 2 3l-12 7-5-2z"/></svg></div>
+    <div class="tx"><div>לפני טיסה</div><small>לשמור את המילים של 50 השירים האחרונים ששמעת ב-Spotify</small></div>
+    <button id="btnPrefetch">לשמור</button>
+  </div>
+  <div class="list" id="libList" style="margin-top:14px"></div>
+  <button class="btn ghost" data-close>סגירה</button>
+</div></div>
+
+<div class="sheet" id="sheetSearch"><div class="in">
+  <h2>חיפוש שיר</h2>
+  <p class="sub">לשירים מ-YouTube, מהרדיו או מכל נגן אחר</p>
+  <div class="row2"><input class="field-in" id="q" placeholder="שם השיר והאמן" style="flex:1"><button class="btn primary" id="btnDoSearch" style="width:96px;flex:none;margin-top:0">חיפוש</button></div>
+  <div class="list" id="searchList" style="margin-top:12px"></div>
+  <p class="note">אחרי שבוחרים שיר, לוחצים על הכפתור הצהוב ברגע שהשיר מתחיל. אם המילים מקדימות או מאחרות, לוחצים על השורה ששרים עכשיו.</p>
+  <button class="btn ghost" data-close>סגירה</button>
+</div></div>
+
+<div class="sheet" id="sheetSettings"><div class="in">
+  <h2>הגדרות</h2>
+  <div class="card">
+    <h3>חיבור ל-Spotify</h3>
+    <div class="step"><b>1</b><span>נכנסים ל-developer.spotify.com/dashboard ויוצרים אפליקציה (צריך Spotify Premium).</span></div>
+    <div class="step"><b>2</b><span>בשדה Redirect URI מדביקים: <code id="redirectShow"></code></span></div>
+    <div class="step"><b>3</b><span>מסמנים Web API, שומרים, ומעתיקים לכאן את ה-Client ID:</span></div>
+    <input class="field-in" id="clientId" dir="ltr" placeholder="Client ID">
+    <div class="row2">
+      <button class="btn primary" id="btnConnect">חיבור ל-Spotify</button>
+      <button class="btn" id="btnDisconnect">ניתוק</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>תזמון</h3>
+    <p class="note" style="margin-top:0">אם המילים תמיד מקדימות או מאחרות, מזיזים כאן בשניות. מינוס מקדים את המילים.</p>
+    <input class="field-in" id="offset" type="number" step="0.1" dir="ltr" value="0" style="margin-top:10px">
+  </div>
+  <button class="btn" id="btnDemo">לראות הדגמה בלי חשבון</button>
+  <p class="note">המילים מגיעות מ-LRCLIB, מאגר מילים פתוח וחינמי. באייפון: שיתוף ← "הוספה למסך הבית" כדי שזה ייפתח כמו אפליקציה.</p>
+  <button class="btn ghost" data-close>סגירה</button>
+</div></div>
+
+<div class="sheet" id="sheetManual"><div class="in">
+  <div class="banner"><span id="manualTitle">מצב ידני</span><span class="sp"></span><button id="btnManualExit">חזרה ל-Spotify</button></div>
+  <div class="ctrls">
+    <button class="sk" id="btnBack5" aria-label="חמש שניות אחורה">‑5</button>
+    <button class="play" id="btnManualStart" aria-label="נגן"><svg viewBox="0 0 24 24"><path id="playPath" d="M7 4v16l13-8z"/></svg></button>
+    <button class="sk" id="btnFwd5" aria-label="חמש שניות קדימה">+5</button>
+  </div>
+  <button id="btnManualPause" hidden></button>
+  <p class="tip">המילים לא בזמן? לוחצים על השורה ששרים עכשיו</p>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
