@@ -1,0 +1,232 @@
+import SwiftUI
+
+struct LibraryView: View {
+    @EnvironmentObject var store: LyricsStore
+    @EnvironmentObject var player: Player
+    @EnvironmentObject var spotify: Spotify
+    @Binding var tab: Tab
+    @State private var query = ""
+    @State private var filter = Filter.all
+    @State private var prefetching = false
+    @State private var showSearch = false
+
+    enum Filter: String, CaseIterable { case all = "הכול", recent = "אחרונים", hebrew = "עברית", foreign = "לועזית" }
+
+    private var list: [Song] {
+        var l = store.songs
+        switch filter {
+        case .all: break
+        case .recent: l = l.filter { $0.savedAt > Date().addingTimeInterval(-7 * 86400) }
+        case .hebrew: l = l.filter(\.isHebrew)
+        case .foreign: l = l.filter { !$0.isHebrew }
+        }
+        let q = LRC.norm(query)
+        if !q.isEmpty { l = l.filter { LRC.norm($0.title + " " + $0.artist).contains(q) } }
+        return l
+    }
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("השירים שלי").font(Theme.font(32, .heavy)).foregroundStyle(Theme.text)
+                    Text(store.songs.isEmpty ? "עוד אין שירים שמורים" : "\(store.songs.count) שירים שמורים, עובדים גם בלי אינטרנט")
+                        .font(Theme.font(14)).foregroundStyle(Theme.text3)
+                }
+                .padding(.top, 12)
+
+                searchField
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Filter.allCases, id: \.self) { f in
+                            Button { filter = f } label: {
+                                Text(f.rawValue).font(Theme.font(14, .medium))
+                                    .foregroundStyle(filter == f ? Theme.ground : Theme.text2)
+                                    .padding(.horizontal, 16).frame(height: 36)
+                                    .background(filter == f ? Theme.accent : Theme.panel, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                if spotify.connected { prefetchCard }
+
+                if list.isEmpty {
+                    EmptyCard(icon: "music.note.list", title: query.isEmpty ? "כאן יופיעו השירים" : "לא מצאתי בשירים השמורים",
+                              text: query.isEmpty ? "כל שיר שהמילים שלו הופיעו נשמר כאן אוטומטית." : "אפשר לחפש אותו במאגר המילים.")
+                        .padding(.top, 10)
+                    if !query.isEmpty {
+                        PrimaryButton(title: "חיפוש במאגר המילים", icon: "magnifyingglass") { showSearch = true }
+                    }
+                } else {
+                    LazyVStack(spacing: 4) {
+                        ForEach(list) { s in
+                            SongRow(song: s) {
+                                player.playManual(s)
+                                tab = .flight
+                            }
+                            .contextMenu {
+                                Button(role: .destructive) { store.delete(s) } label: { Label("מחיקה", systemImage: "trash") }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 30)
+        }
+        .sheet(isPresented: $showSearch) {
+            SearchSheet(initial: query) { s in
+                store.save(s)
+                showSearch = false
+                player.playManual(s)
+                tab = .flight
+            }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.text3)
+            TextField("", text: $query, prompt: Text("חיפוש שיר או אמן").foregroundStyle(Theme.text4))
+                .font(Theme.font(16)).foregroundStyle(Theme.text)
+                .submitLabel(.search)
+                .onSubmit { if list.isEmpty && !query.isEmpty { showSearch = true } }
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.text4) }
+                    .accessibilityLabel("ניקוי החיפוש")
+            }
+        }
+        .padding(.horizontal, 16).frame(height: 50)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var prefetchCard: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "airplane.departure").font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.flight)
+                .frame(width: 48, height: 48)
+                .background(Theme.flightBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("לפני טיסה").font(Theme.font(16, .bold)).foregroundStyle(Theme.text)
+                Text("לשמור את המילים של 50 השירים האחרונים ששמעת").font(Theme.font(13)).foregroundStyle(Theme.text3)
+            }
+            Spacer(minLength: 0)
+            Button {
+                prefetching = true
+                Task {
+                    let r = await player.prefetchRecent()
+                    prefetching = false
+                    player.status = r.total == 0 ? "לא הצלחתי לקרוא את השירים האחרונים" : "נשמרו מילים ל-\(r.saved) מתוך \(r.total) שירים"
+                }
+            } label: {
+                Group {
+                    if prefetching { ProgressView().tint(Theme.ground) } else { Text("לשמור").font(Theme.font(14, .bold)) }
+                }
+                .foregroundStyle(Theme.ground)
+                .frame(width: 72, height: 38)
+                .background(Theme.flight, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(prefetching || !player.online)
+        }
+        .padding(14)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+struct SongRow: View {
+    var song: Song
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Cover(key: song.artist + song.title, url: nil, size: 52, radius: 12)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(song.title).font(Theme.font(16, .bold)).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(song.artist).font(Theme.font(14)).foregroundStyle(Theme.text3).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                if song.hasSynced {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.sync)
+                        .accessibilityLabel("מסונכרן")
+                } else {
+                    Text("בלי סנכרון").font(Theme.font(12)).foregroundStyle(Theme.text4)
+                }
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Searches the lyrics database and lets you pick the right version.
+struct SearchSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var initial: String
+    var onPick: (Song) -> Void
+    @State private var results: [Song] = []
+    @State private var searching = false
+    @State private var searched = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.text3)
+                    TextField("", text: $initial, prompt: Text("שם השיר והאמן").foregroundStyle(Theme.text4))
+                        .font(Theme.font(16)).submitLabel(.search).onSubmit(run)
+                }
+                .padding(.horizontal, 16).frame(height: 50)
+                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                if searching {
+                    ProgressView().tint(Theme.accent).padding(.top, 30)
+                } else if searched && results.isEmpty {
+                    Text("לא נמצאו תוצאות. אפשר לנסות בלי שם האמן.").font(Theme.font(15)).foregroundStyle(Theme.text3).padding(.top, 30)
+                }
+                List(results) { s in
+                    Button { onPick(s) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(s.title).font(Theme.font(16, .bold)).foregroundStyle(Theme.text)
+                            HStack(spacing: 6) {
+                                Text(s.artist)
+                                Text("·")
+                                Text(LRC.time(s.duration))
+                                if s.hasSynced { Text("· מסונכרן").foregroundStyle(Theme.sync) }
+                            }
+                            .font(Theme.font(13)).foregroundStyle(Theme.text3)
+                        }
+                    }
+                    .listRowBackground(Theme.panel)
+                }
+                .scrollContentBackground(.hidden)
+                .listStyle(.plain)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 8)
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationTitle("חיפוש מילים")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("סגירה") { dismiss() } } }
+            .onAppear { if !initial.isEmpty { run() } }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .presentationBackground(Theme.ground)
+    }
+
+    private func run() {
+        let q = initial.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        searching = true
+        Task {
+            let r = await LRCLib.search(q)
+            results = r.sorted { ($0.hasSynced ? 0 : 1) < ($1.hasSynced ? 0 : 1) }
+            searching = false
+            searched = true
+        }
+    }
+}

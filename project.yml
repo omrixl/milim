@@ -1,0 +1,77 @@
+name: Milim
+options:
+  bundleIdPrefix: com.omrixl
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: he
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Milim:
+    type: application
+    platform: iOS
+    sources:
+      - Milim
+      - Shared
+    info:
+      path: Milim/Info.plist
+      properties:
+        CFBundleDisplayName: מילים
+        CFBundleName: Milim
+        CFBundleDevelopmentRegion: he
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        UIBackgroundModes: [audio]
+        NSAppleMusicUsageDescription: "כדי לדעת איזה שיר מתנגן ב-Apple Music ולהציג את המילים שלו"
+        UIAppFonts: [Rubik.ttf]
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.omrixl.milim.auth
+            CFBundleURLSchemes: [milim]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omrixl.milim
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: MilimLive
+  MilimLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - MilimLive
+      - Shared
+    info:
+      path: MilimLive/Info.plist
+      properties:
+        CFBundleDisplayName: מילים
+        CFBundleName: MilimLive
+        CFBundleDevelopmentRegion: he
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Rubik.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omrixl.milim.live
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+schemes:
+  Milim:
+    build:
+      targets:
+        Milim: all
+        MilimLive: all

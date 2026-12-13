@@ -1,0 +1,5 @@
+build/
+Milim.xcodeproj/
+Payload/
+*.ipa
+Shared/Fonts/*.ttf

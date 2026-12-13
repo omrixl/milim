@@ -1,0 +1,220 @@
+import SwiftUI
+
+/// Manual mode: for flights without internet, and for players other than Spotify.
+struct FlightView: View {
+    @EnvironmentObject var player: Player
+    @Binding var tab: Tab
+
+    var body: some View {
+        VStack(spacing: 0) {
+            banner
+            if player.source == .manual, let s = player.song {
+                songRow(s).padding(.top, 18)
+                if s.hasSynced {
+                    LyricsScroller(lines: s.synced, big: 30, small: 21, marker: true)
+                        .frame(maxHeight: .infinity)
+                    Text("המילים לא בזמן? לוחצים על השורה ששרים עכשיו")
+                        .font(Theme.font(13)).foregroundStyle(Theme.text3)
+                        .padding(.bottom, 10)
+                } else {
+                    PlainLyrics(text: s.plain ?? "") { tab = .library }.frame(maxHeight: .infinity)
+                }
+                ProgressRow().padding(.horizontal, 26)
+                controls.padding(.vertical, 14)
+            } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    EmptyCard(icon: "music.note.list", title: "בוחרים שיר ומתחילים יחד",
+                              text: "בלי אינטרנט אני לא יודע מה מתנגן. בוחרים שיר מהשירים השמורים, לוחצים נגן יחד עם תחילת השיר, ומתקנים בלחיצה על השורה ששרים.")
+                    PrimaryButton(title: "לשירים השמורים", icon: "music.note.list", color: Theme.flight) { tab = .library }
+                }
+                .padding(.horizontal, 26).padding(.top, 50)
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+
+    private var banner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: player.online ? "hand.tap.fill" : "airplane").font(.system(size: 15, weight: .bold))
+            Text(player.online ? "מצב ידני" : "מצב טיסה · בלי אינטרנט").font(Theme.font(14, .bold))
+            Spacer()
+            if player.source == .manual {
+                Button("חזרה לסנכרון") { player.exitManual() }
+                    .font(Theme.font(13, .medium))
+            }
+        }
+        .foregroundStyle(Theme.flight)
+        .padding(.horizontal, 18).frame(height: 46)
+        .background(Theme.flightBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 18).padding(.top, 10)
+    }
+
+    private func songRow(_ s: Song) -> some View {
+        HStack(spacing: 14) {
+            Cover(key: s.artist + s.title, url: nil, size: 56, radius: 14)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(s.title).font(Theme.font(19, .heavy)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(s.artist).font(Theme.font(14)).foregroundStyle(Theme.text3).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button("החלפה") { tab = .library }
+                .font(Theme.font(14, .medium)).foregroundStyle(Theme.accent)
+                .padding(.horizontal, 14).frame(height: 36)
+                .background(Theme.panel, in: Capsule())
+        }
+        .padding(.horizontal, 22)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 34) {
+            skip("gobackward.5", "חמש שניות אחורה", -5)
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                player.toggleManual()
+            } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(Theme.ground)
+                    .frame(width: 78, height: 78)
+                    .background(Theme.flight, in: Circle())
+                    .shadow(color: Theme.flight.opacity(0.35), radius: 18, y: 6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(player.isPlaying ? "עצירה" : "נגן")
+            skip("goforward.5", "חמש שניות קדימה", 5)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func skip(_ icon: String, _ label: String, _ d: Double) -> some View {
+        Button { player.seek(by: d) } label: {
+            Image(systemName: icon).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
+                .frame(width: 54, height: 54).background(Theme.panel, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject var spotify: Spotify
+    @EnvironmentObject var player: Player
+    @Environment(\.dismiss) private var dismiss
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    section("Spotify", icon: "dot.radiowaves.left.and.right") {
+                        if spotify.connected {
+                            HStack {
+                                Chip(text: "מחובר", dot: Theme.sync)
+                                Spacer()
+                                Button("ניתוק", role: .destructive) { spotify.disconnect() }.font(Theme.font(15, .medium))
+                            }
+                        } else {
+                            VStack(alignment: .leading, spacing: 12) {
+                                step(1, "נכנסים ל-developer.spotify.com/dashboard ויוצרים אפליקציה (צריך Spotify Premium).")
+                                step(2, "בשדה Redirect URI מדביקים את הכתובת הזו:")
+                                HStack {
+                                    Text(Spotify.redirect).font(.system(size: 15, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(Theme.text).environment(\.layoutDirection, .leftToRight)
+                                    Spacer()
+                                    Button { UIPasteboard.general.string = Spotify.redirect; player.status = "הועתק" } label: {
+                                        Label("העתקה", systemImage: "doc.on.doc").font(Theme.font(13, .medium))
+                                    }
+                                }
+                                .padding(12).background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
+                                step(3, "מסמנים Web API, שומרים, ומעתיקים לכאן את ה-Client ID:")
+                                TextField("", text: $spotify.clientId, prompt: Text("Client ID").foregroundStyle(Theme.text4))
+                                    .font(.system(size: 15, design: .monospaced))
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .padding(12).background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
+                                PrimaryButton(title: busy ? "מתחבר…" : "חיבור ל-Spotify", icon: "link") { connect() }
+                                    .disabled(busy)
+                                if let error {
+                                    Text(error).font(Theme.font(13)).foregroundStyle(Color(hex: 0xFF8A8A))
+                                }
+                            }
+                        }
+                    }
+
+                    section("מסך הרכב", icon: "car.fill") {
+                        Toggle(isOn: $player.carMode) {
+                            Text("להציג את המילים ברכב ובמסך הנעילה").font(Theme.font(15)).foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.sync)
+                        Text("כדי שזה יופיע ב-CarPlay: בהגדרות של האייפון, כללי ← CarPlay ← הרכב שלך, ומוודאים ש-Live Activities מופעלות. בזמן שזה פועל האפליקציה נשארת ערה ברקע ומשתמשת קצת יותר בסוללה.")
+                            .font(Theme.font(13)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    section("Apple Music", icon: "music.note") {
+                        Toggle(isOn: Binding(get: { player.useAppleMusic }, set: { player.enableAppleMusic($0) })) {
+                            Text("לזהות שירים שמתנגנים ב-Apple Music").font(Theme.font(15)).foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.sync)
+                        Text("עובד גם בלי אינטרנט, לשירים שהורדת לאייפון.").font(Theme.font(13)).foregroundStyle(Theme.text3)
+                    }
+
+                    section("תזמון", icon: "timer") {
+                        HStack {
+                            Text("הקדמה או איחור של המילים").font(Theme.font(15)).foregroundStyle(Theme.text)
+                            Spacer()
+                            Text(String(format: "%+.1f ש׳", player.globalOffset)).font(Theme.font(15, .medium).monospacedDigit())
+                                .foregroundStyle(Theme.accent)
+                        }
+                        Slider(value: $player.globalOffset, in: -2...2, step: 0.1)
+                        Text("אם המילים תמיד מקדימות או מאחרות, מזיזים כאן. לשיר אחד מספיק ללחוץ על השורה ששרים.")
+                            .font(Theme.font(13)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Text("המילים מגיעות מ-LRCLIB, מאגר מילים פתוח וחינמי.")
+                        .font(Theme.font(12)).foregroundStyle(Theme.text4)
+                }
+                .padding(20)
+            }
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationTitle("הגדרות")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("סיום") { dismiss() } } }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .presentationBackground(Theme.ground)
+    }
+
+    private func connect() {
+        busy = true
+        error = nil
+        Task {
+            do {
+                try await spotify.connect()
+                player.status = "Spotify מחובר"
+                dismiss()
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription ?? "החיבור לא הצליח, אפשר לנסות שוב"
+            }
+            busy = false
+        }
+    }
+
+    private func step(_ n: Int, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(n)").font(Theme.font(13, .bold)).foregroundStyle(Theme.ground)
+                .frame(width: 22, height: 22).background(Theme.accent, in: Circle())
+            Text(text).font(Theme.font(14)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func section<C: View>(_ title: String, icon: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(title, systemImage: icon).font(Theme.font(17, .bold)).foregroundStyle(Theme.text)
+            content()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}

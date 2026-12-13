@@ -1,0 +1,54 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] && sudo xcode-select -s "$X"
+          xcodebuild -version
+      - name: Tools and font
+        run: |
+          brew install xcodegen
+          curl -fsSL -o Shared/Fonts/Rubik.ttf "https://github.com/google/fonts/raw/main/ofl/rubik/Rubik%5Bwght%5D.ttf"
+          xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Milim.xcodeproj -scheme Milim -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || {
+              grep -E "error:|fatal error" build.log | sort -u | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+              grep -E "error:" build.log | sort -u | head -60 >> "$GITHUB_STEP_SUMMARY"
+              tail -40 build.log
+              exit 1; }
+          grep -E "warning:" build.log | sort -u | head -20 || true
+      - name: Package
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Milim.app Payload/
+          ls Payload/Milim.app/PlugIns
+          zip -qry Milim.ipa Payload
+          ls -la Milim.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Milim-ipa
+          path: Milim.ipa
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest Milim.ipa --title "מילים: הגרסה האחרונה" --notes "קובץ ההתקנה העדכני של מילים. להתקנה עם Sideloadly מהמחשב."
