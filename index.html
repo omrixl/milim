@@ -110,6 +110,8 @@
   .prefetch { display:flex; align-items:center; gap:14px; }
   .prefetch .ic { width:48px; height:48px; flex:none; border-radius:14px; background:var(--flightBg); color:var(--flight); display:flex; align-items:center; justify-content:center; }
   .prefetch .tx { flex:1; } .prefetch .tx div { font-weight:700; } .prefetch .tx small { color:var(--fg3); font-size:13px; }
+  .bar.sync { margin-top:10px; } .bar.sync i { background:var(--flight); }
+  .prefetch button:disabled { opacity:.6; }
   .prefetch button { background:var(--flight); color:var(--ground); font-weight:700; border-radius:99px; padding:9px 16px; font-size:14px; }
 
   #sheetManual { background:transparent; pointer-events:none; }
@@ -167,10 +169,11 @@
   <p class="sub">עובדים גם בלי אינטרנט</p>
   <input class="field-in" id="libFilter" placeholder="חיפוש שיר או אמן">
   <div class="card prefetch">
-    <div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M2 21h20"/><path d="M3 13l3 1 3-2-4-5 2-1 6 4 5-3a2 2 0 0 1 2 3l-12 7-5-2z"/></svg></div>
-    <div class="tx"><div>לפני טיסה</div><small>לשמור את המילים של 50 השירים האחרונים ששמעת ב-Spotify</small></div>
-    <button id="btnPrefetch">לשמור</button>
+    <div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
+    <div class="tx"><div>כל השירים שלך ב-Spotify</div><small id="syncNote">המילים לשירים שאהבת, לפלייליסטים ולאלבומים שלך, גם בלי אינטרנט</small></div>
+    <button id="btnPrefetch">להוריד</button>
   </div>
+  <div class="bar sync hide" id="syncBar"><i id="syncFill"></i></div>
   <div class="list" id="libList" style="margin-top:14px"></div>
   <button class="btn ghost" data-close>סגירה</button>
 </div></div>

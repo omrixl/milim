@@ -49,7 +49,7 @@ if (typeof window !== 'undefined') (function () {
 
 const $ = id => document.getElementById(id);
 const LRCLIB = 'https://lrclib.net/api';
-const SCOPES = 'user-read-currently-playing user-read-playback-state user-read-recently-played';
+const SCOPES = 'user-read-currently-playing user-read-playback-state user-read-recently-played user-library-read playlist-read-private playlist-read-collaborative';
 const REDIRECT = location.origin + location.pathname;
 const S = localStorage;
 let toastT;
@@ -87,8 +87,10 @@ async function dbAll() {
 /* ----- lyrics lookup: library first, then LRCLIB ----- */
 async function findLyrics({ title, artist, album, duration, spotifyId }) {
   const key = songKey(title, artist);
-  const cached = (spotifyId && await dbGet('sp:' + spotifyId)) || await dbGet(key);
-  if (cached) return cached;
+  const byId = spotifyId && await dbGet('sp:' + spotifyId);
+  if (byId) return byId;
+  const cached = await dbGet(key);
+  if (cached) { if (spotifyId) await dbPut({ ...cached, key: 'sp:' + spotifyId }); return cached; }
   if (!navigator.onLine) return null;
 
   let hit = null;
@@ -111,7 +113,10 @@ async function findLyrics({ title, artist, album, duration, spotifyId }) {
     } catch (e) { /* offline or blocked */ }
   }
   if (!hit) return null;
-
+  return saveHit(hit, { title, artist, duration, spotifyId });
+}
+async function saveHit(hit, { title, artist, duration, spotifyId }) {
+  const key = songKey(title, artist);
   const rec = {
     key, title, artist, duration: duration || hit.duration || null,
     synced: parseLRC(hit.syncedLyrics), plain: hit.plainLyrics || '',
@@ -146,6 +151,7 @@ async function tokenRequest(body) {
   S.setItem('access', j.access_token);
   S.setItem('expires', String(Date.now() + (j.expires_in - 60) * 1000));
   if (j.refresh_token) S.setItem('refresh', j.refresh_token);
+  if (j.scope) S.setItem('scope', j.scope);
 }
 async function finishLoginIfReturning() {
   const p = new URLSearchParams(location.search);
@@ -261,22 +267,94 @@ async function poll() {
 }
 setInterval(poll, 3000);
 
-/* ----- prefetch: save lyrics of recently played songs ahead of a flight ----- */
-async function prefetch() {
-  const btn = $('btnPrefetch');
-  if (!S.getItem('refresh')) { toast('צריך להתחבר ל-Spotify קודם'); return; }
-  btn.disabled = true;
-  const r = await spotify('/me/player/recently-played?limit=50');
-  const items = (r.json && r.json.items) || [];
-  const seen = new Set(); let ok = 0, n = 0;
-  for (const { track: it } of items) {
-    if (!it || seen.has(it.id)) continue; seen.add(it.id); n++;
-    btn.textContent = `שומר ${n}…`;
-    const rec = await findLyrics({ title: it.name, artist: (it.artists[0] || {}).name, album: it.album && it.album.name, duration: it.duration_ms / 1000, spotifyId: it.id });
-    if (rec && rec.synced.length) ok++;
+/* ----- whole library: lyrics for every saved song, playlist and album ----- */
+// Spotify doesn't tell apps which songs are downloaded, so we cover everything the
+// downloads come from: Liked Songs, the user's playlists and saved albums.
+async function spotifyAll(path, pick) {
+  const out = [];
+  let url = path;
+  while (url) {
+    let r;
+    for (let tries = 0; tries < 4; tries++) {
+      r = await spotify(url);
+      if (r.status !== 429) break;
+      await new Promise(res => setTimeout(res, 3000 * (tries + 1)));
+    }
+    if (r.status === 401 || r.status === 403) { const e = new Error('scope'); e.status = r.status; throw e; }
+    if (!r.json) break;
+    out.push(...pick(r.json));
+    url = r.json.next ? r.json.next.replace('https://api.spotify.com/v1', '') : null;
   }
-  btn.disabled = false; btn.textContent = `נשמרו מילים ל-${ok} מתוך ${n} שירים`;
+  return out;
+}
+const isSong = x => !x.key.startsWith('sp:') && !x.key.startsWith('miss:');
+const asTrack = (t, albumName) => t && t.id && t.name && t.artists ? {
+  id: t.id, title: t.name, artist: (t.artists[0] || {}).name || '', album: (t.album && t.album.name) || albumName || '',
+  duration: (t.duration_ms || 0) / 1000 } : null;
+async function libraryTracks(onPhase) {
+  onPhase('קורא את השירים שאהבת…');
+  const liked = await spotifyAll('/me/tracks?limit=50', j => j.items.map(x => asTrack(x.track || x.item)));
+  onPhase('קורא את הפלייליסטים…');
+  let lists = [];
+  try { lists = await spotifyAll('/me/playlists?limit=50', j => j.items.filter(Boolean)); } catch (e) {}
+  const fromLists = [];
+  for (const [i, pl] of lists.entries()) {
+    onPhase(`קורא פלייליסט ${i + 1} מתוך ${lists.length}…`);
+    try { fromLists.push(...await spotifyAll(`/playlists/${pl.id}/items?limit=50&additional_types=track`, j => j.items.map(x => asTrack(x.item || x.track)))); }
+    catch (e) { /* playlists you only follow can be closed to apps */ }
+  }
+  onPhase('קורא את האלבומים…');
+  let albums = [];
+  try { albums = await spotifyAll('/me/albums?limit=50', j => j.items.flatMap(x => ((x.album && x.album.tracks && x.album.tracks.items) || []).map(t => asTrack(t, x.album.name)))); } catch (e) {}
+  const seen = new Set();
+  return [...liked, ...fromLists, ...albums].filter(t => t && !seen.has(t.id) && seen.add(t.id));
+}
+let syncing = false;
+async function syncLibrary({ quiet } = {}) {
+  const btn = $('btnPrefetch'), note = $('syncNote'), bar = $('syncBar'), fill = $('syncFill');
+  if (syncing) return;
+  if (!S.getItem('refresh')) { if (!quiet) toast('צריך להתחבר ל-Spotify קודם, ב"הגדרות"'); return; }
+  if (!navigator.onLine) { if (!quiet) toast('ההורדה צריכה אינטרנט'); return; }
+  if (!(S.getItem('scope') || '').includes('user-library-read')) {
+    if (!quiet) { toast('צריך להתחבר שוב ל-Spotify כדי לאשר גישה לשירים שלך'); openSheet('sheetSettings'); }
+    return;
+  }
+  syncing = true; btn.disabled = true; bar.classList.remove('hide'); fill.style.width = '0%';
+  const phase = t => { note.textContent = t; };
+  let tracks;
+  try { tracks = await libraryTracks(phase); }
+  catch (e) { syncing = false; btn.disabled = false; bar.classList.add('hide'); phase('Spotify לא אישר גישה לשירים. כדאי להתחבר מחדש ב"הגדרות".'); return; }
+  const missUntil = Date.now() - 14 * 86400e3;
+  const todo = [];
+  for (const t of tracks) {
+    if (await dbGet('sp:' + t.id)) continue;
+    const m = await dbGet('miss:' + t.id);
+    if (m && m.at > missUntil) continue;
+    todo.push(t);
+  }
+  let done = 0, found = 0, i = 0;
+  const show = () => { phase(`מוריד מילים: ${done} מתוך ${todo.length}. כדאי להשאיר את המסך פתוח.`); fill.style.width = (todo.length ? 100 * done / todo.length : 100) + '%'; };
+  show();
+  async function worker() {
+    while (i < todo.length && navigator.onLine) {
+      const t = todo[i++];
+      const rec = await findLyrics({ title: t.title, artist: t.artist, album: t.album, duration: t.duration, spotifyId: t.id });
+      if (rec) found++; else if (navigator.onLine) await dbPut({ key: 'miss:' + t.id, at: Date.now() });
+      done++; show();
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const total = (await dbAll()).filter(x => x.key.startsWith('sp:')).length;
+  S.setItem('lastSync', String(Date.now()));
+  syncing = false; btn.disabled = false; btn.textContent = 'לעדכן'; bar.classList.add('hide');
+  phase(done < todo.length ? `ההורדה נעצרה ב-${done} מתוך ${todo.length}. לוחצים "לעדכן" כדי להמשיך.`
+    : `מוכן: ${total} שירים זמינים בלי אינטרנט. לשירים חדשים לוחצים "לעדכן".`);
+  if (!quiet && found) toast(`נוספו מילים ל-${found} שירים`);
   renderLibrary();
+}
+async function syncNoteInit() {
+  const total = (await dbAll()).filter(x => x.key.startsWith('sp:')).length;
+  if (total) { $('syncNote').textContent = `${total} שירים מ-Spotify זמינים בלי אינטרנט`; $('btnPrefetch').textContent = 'לעדכן'; }
 }
 
 /* ----- library & search sheets ----- */
@@ -286,7 +364,7 @@ document.querySelectorAll('.sheet').forEach(sh => sh.addEventListener('click', e
 }));
 async function renderLibrary() {
   const f = norm($('libFilter').value);
-  const all = (await dbAll()).filter(x => !x.key.startsWith('sp:'))
+  const all = (await dbAll()).filter(isSong)
     .filter(x => !f || norm(x.title + ' ' + x.artist).includes(f))
     .sort((a, b) => b.savedAt - a.savedAt);
   $('libList').innerHTML = all.length ? all.map(x =>
@@ -302,7 +380,7 @@ $('libFilter').addEventListener('input', renderLibrary);
 async function doSearch() {
   const q = $('q').value.trim(); if (!q) return;
   // library first (works offline)
-  const local = (await dbAll()).filter(x => !x.key.startsWith('sp:') && norm(x.title + ' ' + x.artist).includes(norm(q)));
+  const local = (await dbAll()).filter(x => isSong(x) && norm(x.title + ' ' + x.artist).includes(norm(q)));
   let remote = [];
   if (navigator.onLine) {
     $('searchList').innerHTML = '<p class="note">מחפש…</p>';
@@ -365,8 +443,8 @@ $('btnNow').onclick = () => { document.querySelectorAll('.sheet').forEach(s => {
 $('btnSearch').onclick = () => { navOn('btnSearch'); openSheet('sheetSearch'); setTimeout(() => $('q').focus(), 50); };
 $('btnSettings').onclick = () => openSheet('sheetSettings');
 $('btnConnect').onclick = connectSpotify;
-$('btnDisconnect').onclick = () => { ['access', 'refresh', 'expires', 'pkce'].forEach(k => S.removeItem(k)); st.trackId = undefined; poll(); };
-$('btnPrefetch').onclick = prefetch;
+$('btnDisconnect').onclick = () => { ['access', 'refresh', 'expires', 'pkce', 'scope'].forEach(k => S.removeItem(k)); st.trackId = undefined; poll(); };
+$('btnPrefetch').onclick = () => syncLibrary();
 $('btnDemo').onclick = demo;
 $('offset').addEventListener('change', e => S.setItem('offset', e.target.value || '0'));
 
@@ -380,6 +458,9 @@ $('offset').addEventListener('change', e => S.setItem('offset', e.target.value |
   await finishLoginIfReturning();
   if (new URLSearchParams(location.search).has('demo')) demo(); else poll();
   requestAnimationFrame(tick);
+  syncNoteInit();
+  // Keeps the offline library current: new likes and playlist songs, once a day.
+  if (Date.now() - (+S.getItem('lastSync') || 0) > 86400e3) setTimeout(() => syncLibrary({ quiet: true }), 4000);
 })();
 
 })();
