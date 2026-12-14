@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מילים במסך הרכב</title>
+
+</head>
+<body>
+
+<style>
+@font-face{font-family:Rubik;src:url(fonts/rubik-hebrew-wght-normal.woff2) format('woff2');font-weight:300 900;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;src:url(fonts/rubik-latin-wght-normal.woff2) format('woff2');font-weight:300 900}
+</style>
+
+
+<style>
+body{margin:0;background:#06131d}
+button{font-family:inherit}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.bal{text-wrap:balance}
+
+</style>
+
+<div dir="rtl" style="width: 800px; height: 480px; box-sizing: border-box; background: #03090e; color: #f2f7f8; font-family: Rubik, Arial, sans-serif; display: flex; gap: 16px; padding: 18px">
+
+  <div style="width: 64px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 8px" aria-hidden="true">
+    <div class="num" style="font-size: 16px; font-weight: 700; direction: ltr">9:57</div>
+    <div style="width: 50px; height: 50px; border-radius: 13px; background: linear-gradient(160deg,#5fe3a1,#1f9d6a); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg></div>
+    <div style="width: 50px; height: 50px; border-radius: 13px; background: linear-gradient(160deg,#4fd1c5,#1c6f86); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></div>
+    <div style="width: 50px; height: 50px; border-radius: 13px; background: #16303c; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#c3d6dc"><rect x="4" y="4" width="6" height="6" rx="1.5"></rect><rect x="14" y="4" width="6" height="6" rx="1.5"></rect><rect x="4" y="14" width="6" height="6" rx="1.5"></rect><rect x="14" y="14" width="6" height="6" rx="1.5"></rect></svg></div>
+  </div>
+
+  <div style="flex: 1; min-width: 0; border-radius: 26px; background: radial-gradient(130% 55% at 88% -8%, #ff8f6b38 0%, #0f3a4f00 62%), radial-gradient(90% 40% at 0% 100%, #0e4a5a55 0%, #06131d00 70%), linear-gradient(180deg, #0f3a4f 0%, #0a2433 44%, #06131d 100%); border: 1px solid #ffffff14; padding: 26px 30px 22px; display: flex; flex-direction: column; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none; border-radius: 10px; overflow: hidden; display: block"><defs><linearGradient id="gsun40" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb36b"></stop><stop offset="1" stop-color="#e0566b"></stop></linearGradient></defs><rect width="40" height="40" fill="url(#gsun40)"></rect><circle cx="12.8" cy="15.2" r="8.0" fill="#fff" fill-opacity=".55"></circle><rect y="26.400000000000002" width="40" height="13.600000000000001" fill="#000" fill-opacity=".18"></rect></svg>
+      <div style="font-size: 22px; font-weight: 600; color: #e3eef1">אור ראשון <span style="color: #93afba; font-weight: 400">· אמן לדוגמה</span></div>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding-top: 10px">
+      <p class="bal" style="margin: 0; font-size: 44px; line-height: 1.14; font-weight: 800; letter-spacing: -0.6px">כל רמזור אדום הוא שיר קטן</p>
+      <p class="bal" style="margin: 0; font-size: 28px; line-height: 1.25; font-weight: 600; color: #93afba">שאני שר לעצמי בדרך הביתה</p>
+    </div>
+    <svg width="100%" height="44" viewBox="0 0 440 44" aria-hidden="true" style="display: block; transform: scaleX(-1); overflow: visible; margin-bottom: 6px">
+      <defs>
+        <linearGradient id="cp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe0d2" stop-opacity=".8"></stop><stop offset="1" stop-color="#4fd1c5" stop-opacity="0"></stop></linearGradient>
+        <clipPath id="cpPlayed"><rect width="196" height="44"></rect></clipPath>
+      </defs>
+      <path d="M0 36.4 Q0.0 36.4 3.7 35.8 Q7.3 35.2 11.0 35.1 Q14.7 35.0 18.3 35.2 Q22.0 35.4 25.7 35.4 Q29.3 35.5 33.0 35.6 Q36.7 35.6 40.3 36.1 Q44.0 36.5 47.7 36.6 Q51.3 36.7 55.0 36.4 Q58.7 36.2 62.3 35.4 Q66.0 34.6 69.7 33.7 Q73.3 32.9 77.0 32.3 Q80.7 31.6 84.3 30.9 Q88.0 30.2 91.7 29.2 Q95.3 28.3 99.0 27.5 Q102.7 26.7 106.3 26.5 Q110.0 26.3 113.7 26.9 Q117.3 27.4 121.0 27.7 Q124.7 28.0 128.3 28.1 Q132.0 28.2 135.7 27.5 Q139.3 26.9 143.0 26.2 Q146.7 25.6 150.3 24.5 Q154.0 23.4 157.7 21.9 Q161.3 20.3 165.0 19.0 Q168.7 17.6 172.3 16.6 Q176.0 15.7 179.7 14.9 Q183.3 14.0 187.0 13.0 Q190.7 12.1 194.3 11.3 Q198.0 10.5 201.7 11.0 Q205.3 11.6 209.0 13.1 Q212.7 14.7 216.3 15.8 Q220.0 16.9 223.7 17.6 Q227.3 18.4 231.0 19.2 Q234.7 20.0 238.3 20.9 Q242.0 21.8 245.7 21.4 Q249.3 21.0 253.0 22.4 Q256.7 23.9 260.3 23.6 Q264.0 23.4 267.7 24.8 Q271.3 26.1 275.0 27.5 Q278.7 28.9 282.3 29.1 Q286.0 29.3 289.7 28.4 Q293.3 27.4 297.0 26.7 Q300.7 26.0 304.3 25.2 Q308.0 24.3 311.7 22.9 Q315.3 21.6 319.0 19.8 Q322.7 18.1 326.3 16.7 Q330.0 15.2 333.7 14.1 Q337.3 12.9 341.0 11.7 Q344.7 10.5 348.3 9.3 Q352.0 8.0 355.7 8.2 Q359.3 8.4 363.0 10.6 Q366.7 12.8 370.3 15.0 Q374.0 17.1 377.7 17.1 Q381.3 17.2 385.0 20.2 Q388.7 23.3 392.3 24.9 Q396.0 26.5 399.7 26.4 Q403.3 26.3 407.0 29.0 Q410.7 31.7 414.3 31.1 Q418.0 30.6 421.7 33.7 Q425.3 36.7 429.0 37.1 Q432.7 37.4 436.3 37.7 L440 38.0" fill="none" stroke="#4fd1c5" stroke-opacity=".22" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"></path>
+      <path d="M0 36.4 Q0.0 36.4 3.7 35.8 Q7.3 35.2 11.0 35.1 Q14.7 35.0 18.3 35.2 Q22.0 35.4 25.7 35.4 Q29.3 35.5 33.0 35.6 Q36.7 35.6 40.3 36.1 Q44.0 36.5 47.7 36.6 Q51.3 36.7 55.0 36.4 Q58.7 36.2 62.3 35.4 Q66.0 34.6 69.7 33.7 Q73.3 32.9 77.0 32.3 Q80.7 31.6 84.3 30.9 Q88.0 30.2 91.7 29.2 Q95.3 28.3 99.0 27.5 Q102.7 26.7 106.3 26.5 Q110.0 26.3 113.7 26.9 Q117.3 27.4 121.0 27.7 Q124.7 28.0 128.3 28.1 Q132.0 28.2 135.7 27.5 Q139.3 26.9 143.0 26.2 Q146.7 25.6 150.3 24.5 Q154.0 23.4 157.7 21.9 Q161.3 20.3 165.0 19.0 Q168.7 17.6 172.3 16.6 Q176.0 15.7 179.7 14.9 Q183.3 14.0 187.0 13.0 Q190.7 12.1 194.3 11.3 Q198.0 10.5 201.7 11.0 Q205.3 11.6 209.0 13.1 Q212.7 14.7 216.3 15.8 Q220.0 16.9 223.7 17.6 Q227.3 18.4 231.0 19.2 Q234.7 20.0 238.3 20.9 Q242.0 21.8 245.7 21.4 Q249.3 21.0 253.0 22.4 Q256.7 23.9 260.3 23.6 Q264.0 23.4 267.7 24.8 Q271.3 26.1 275.0 27.5 Q278.7 28.9 282.3 29.1 Q286.0 29.3 289.7 28.4 Q293.3 27.4 297.0 26.7 Q300.7 26.0 304.3 25.2 Q308.0 24.3 311.7 22.9 Q315.3 21.6 319.0 19.8 Q322.7 18.1 326.3 16.7 Q330.0 15.2 333.7 14.1 Q337.3 12.9 341.0 11.7 Q344.7 10.5 348.3 9.3 Q352.0 8.0 355.7 8.2 Q359.3 8.4 363.0 10.6 Q366.7 12.8 370.3 15.0 Q374.0 17.1 377.7 17.1 Q381.3 17.2 385.0 20.2 Q388.7 23.3 392.3 24.9 Q396.0 26.5 399.7 26.4 Q403.3 26.3 407.0 29.0 Q410.7 31.7 414.3 31.1 Q418.0 30.6 421.7 33.7 Q425.3 36.7 429.0 37.1 Q432.7 37.4 436.3 37.7 L440 38.0 L440 44 L0 44 Z" fill="url(#cp)" clip-path="url(#cpPlayed)"></path>
+      <path d="M0 36.4 Q0.0 36.4 3.7 35.8 Q7.3 35.2 11.0 35.1 Q14.7 35.0 18.3 35.2 Q22.0 35.4 25.7 35.4 Q29.3 35.5 33.0 35.6 Q36.7 35.6 40.3 36.1 Q44.0 36.5 47.7 36.6 Q51.3 36.7 55.0 36.4 Q58.7 36.2 62.3 35.4 Q66.0 34.6 69.7 33.7 Q73.3 32.9 77.0 32.3 Q80.7 31.6 84.3 30.9 Q88.0 30.2 91.7 29.2 Q95.3 28.3 99.0 27.5 Q102.7 26.7 106.3 26.5 Q110.0 26.3 113.7 26.9 Q117.3 27.4 121.0 27.7 Q124.7 28.0 128.3 28.1 Q132.0 28.2 135.7 27.5 Q139.3 26.9 143.0 26.2 Q146.7 25.6 150.3 24.5 Q154.0 23.4 157.7 21.9 Q161.3 20.3 165.0 19.0 Q168.7 17.6 172.3 16.6 Q176.0 15.7 179.7 14.9 Q183.3 14.0 187.0 13.0 Q190.7 12.1 194.3 11.3 Q198.0 10.5 201.7 11.0 Q205.3 11.6 209.0 13.1 Q212.7 14.7 216.3 15.8 Q220.0 16.9 223.7 17.6 Q227.3 18.4 231.0 19.2 Q234.7 20.0 238.3 20.9 Q242.0 21.8 245.7 21.4 Q249.3 21.0 253.0 22.4 Q256.7 23.9 260.3 23.6 Q264.0 23.4 267.7 24.8 Q271.3 26.1 275.0 27.5 Q278.7 28.9 282.3 29.1 Q286.0 29.3 289.7 28.4 Q293.3 27.4 297.0 26.7 Q300.7 26.0 304.3 25.2 Q308.0 24.3 311.7 22.9 Q315.3 21.6 319.0 19.8 Q322.7 18.1 326.3 16.7 Q330.0 15.2 333.7 14.1 Q337.3 12.9 341.0 11.7 Q344.7 10.5 348.3 9.3 Q352.0 8.0 355.7 8.2 Q359.3 8.4 363.0 10.6 Q366.7 12.8 370.3 15.0 Q374.0 17.1 377.7 17.1 Q381.3 17.2 385.0 20.2 Q388.7 23.3 392.3 24.9 Q396.0 26.5 399.7 26.4 Q403.3 26.3 407.0 29.0 Q410.7 31.7 414.3 31.1 Q418.0 30.6 421.7 33.7 Q425.3 36.7 429.0 37.1 Q432.7 37.4 436.3 37.7 L440 38.0" fill="none" stroke="#9af3ea" stroke-width="2.5" clip-path="url(#cpPlayed)"></path>
+      <circle cx="196" cy="12.1" r="7" fill="#ffd27a" stroke="#0b2433" stroke-width="3"></circle>
+    </svg>
+  </div>
+
+  <div style="width: 220px; flex: none; display: flex; flex-direction: column; gap: 16px">
+    <div style="flex: 1; border-radius: 26px; background: #10232e; border: 1px solid #ffffff17; box-shadow: inset 0 1px 0 #ffffff12; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+      <svg width="184" height="236" viewBox="0 0 184 236" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="border-radius: 14px; display: block">
+        <rect width="184" height="236" fill="#13303e"></rect><g transform="translate(0 29)">
+        <g fill="#183a4a"><rect x="8" y="10" width="54" height="38" rx="5"></rect><rect x="72" y="10" width="40" height="38" rx="5"></rect><rect x="122" y="10" width="54" height="60" rx="5"></rect><rect x="8" y="58" width="104" height="44" rx="5"></rect><rect x="8" y="112" width="40" height="58" rx="5"></rect><rect x="58" y="112" width="54" height="26" rx="5"></rect><rect x="122" y="80" width="54" height="90" rx="5"></rect><rect x="58" y="148" width="54" height="22" rx="5"></rect></g>
+        <path d="M0 140 Q90 130 184 150" fill="none" stroke="#1f4a5c" stroke-width="10"></path>
+        <path d="M30 168 L30 107 L117 107 L117 53 L150 53" fill="none" stroke="#5fe3a1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+        <circle cx="150" cy="53" r="7" fill="#fff"></circle><circle cx="150" cy="53" r="3" fill="#13303e"></circle>
+        <path d="M30 160 l-7 12 h14 z" fill="#fff"></path></g>
+      </svg>
+      <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px"><div style="font-size: 24px; font-weight: 700"><span class="num">12</span> דק׳</div><div style="font-size: 15px; color: #93afba">הביתה</div></div>
+    </div>
+    <div style="height: 110px; flex: none; border-radius: 26px; background: #10232e; border: 1px solid #ffffff17; box-shadow: inset 0 1px 0 #ffffff12; display: flex; align-items: center; justify-content: center; gap: 14px" dir="ltr">
+      <button aria-label="לשיר הקודם" style="width: 52px; height: 52px; border: 0; border-radius: 99px; background: #ffffff14; color: #e3eef1; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 5.5v13a1 1 0 0 1-1.5.86L6 13.7V18a1 1 0 0 1-2 0V6a1 1 0 0 1 2 0v4.3l9.5-5.66A1 1 0 0 1 17 5.5Z"></path></svg></button><button aria-label="השהיה" style="width: 64px; height: 64px; border: 0; border-radius: 99px; background: #f2f7f8; color: #0a2433; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.4"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.4"></rect></svg></button><button aria-label="לשיר הבא" style="width: 52px; height: 52px; border: 0; border-radius: 99px; background: #ffffff14; color: #e3eef1; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="transform: scaleX(-1)"><path d="M17 5.5v13a1 1 0 0 1-1.5.86L6 13.7V18a1 1 0 0 1-2 0V6a1 1 0 0 1 2 0v4.3l9.5-5.66A1 1 0 0 1 17 5.5Z"></path></svg></button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
