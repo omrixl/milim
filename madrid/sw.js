@@ -1,4 +1,4 @@
-const V='madrid-v2';
+const V='madrid-v3';
 const CORE=['./','index.html','app.js','style.css','manifest.webmanifest','data.enc','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png',
 'fonts/rubik-hebrew-400-normal.woff2','fonts/rubik-hebrew-500-normal.woff2','fonts/rubik-hebrew-700-normal.woff2','fonts/rubik-latin-400-normal.woff2','fonts/rubik-latin-500-normal.woff2','fonts/rubik-latin-700-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});

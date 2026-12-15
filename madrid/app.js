@@ -57,6 +57,7 @@ async function tryOpen(code,typed){
 let D, PH, view;
 const MAD_TZ='Europe/Madrid';
 function madridNow(){
+  const t=/[#&]at=(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(location.hash);if(t)return {date:t[1],min:+t[2]*60+(+t[3])};
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:MAD_TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));
   return {date:p.year+'-'+p.month+'-'+p.day,min:(+p.hour%24)*60+(+p.minute)};
 }
@@ -117,13 +118,14 @@ function dayHtml(day){
     if(isToday){
       const a=toMin(s.tm), next=day.stops[i+1], b=toMin(s.end)!=null?toMin(s.end):(next?toMin(next.tm):null);
       if(a!=null){if(b!=null&&b>a&&now.min>=b)cls+=' past';else if(now.min>=a&&(b==null||b<=a||now.min<b))cls+=' now';}
+      if(!cls.includes('now')&&!h.includes('class="st now')&&!h.includes('class="st next')&&a!=null&&a>now.min)cls+=' next';
     }
     let body='';
     if(s.note)body+=String(s.note).split(/\n+/).map(p=>'<p>'+esc(p)+'</p>').join('');
     if(s.photo&&!seen.has(s.photo)){seen.add(s.photo);body+=figure(s.photo);}
     const ls_=(s.nav||[]).map(n=>link(n[0],n[1],'nav-link')).concat((s.links||[]).map(n=>link(n[0],n[1])));
     if(ls_.length)body+='<div class="links">'+ls_.join('')+'</div>';
-    h+='<li class="'+cls+'"><div class="tm">'+esc(s.tm)+(s.end?' <span>עד '+esc(s.end)+'</span>':'')+(cls.includes('now')?' <span>· עכשיו</span>':'')+'</div>'+
+    h+='<li class="'+cls+'"><div class="tm">'+esc(s.tm)+(s.end?' <span>עד '+esc(s.end)+'</span>':'')+(cls.includes('now')?' <span>· עכשיו</span>':cls.includes('next')?' <span>· הבא</span>':'')+'</div>'+
       '<details'+(cls.includes('now')?' open':'')+'><summary><h3>'+esc(s.title)+'</h3>'+(s.route?'<p class="route">'+esc(s.route)+'</p>':'')+(s.tag?'<span class="'+tagCls(s.tag)+'">'+esc(s.tag)+'</span>':'')+'</summary>'+
       (body?'<div class="body">'+body+'</div>':'')+'</details></li>';
   });
@@ -212,6 +214,16 @@ function render(keepScroll){
   if(view==='lodging')initMap();
   if(keepScroll)window.scrollTo(0,y);
 }
+function scrollToNow(){
+  if(!DAY_DATES[view]||DAY_DATES[view]!==madridNow().date)return;
+  const el=document.querySelector('.st.now')||document.querySelector('.st.next');
+  if(!el)return;
+  // one stop of context above, unless it is the first stop
+  const prev=el.previousElementSibling;
+  const target=prev&&el.classList.contains('next')?prev:el;
+  requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+}
+function goNow(){view=defaultView();render();window.scrollTo(0,0);scrollToNow();}
 function updateOnline(){const p=document.getElementById('offpill');if(p)p.hidden=navigator.onLine;}
 
 function start(data){
@@ -232,8 +244,14 @@ function start(data){
   });
   window.addEventListener('online',()=>{updateOnline();refreshWeather();if(view==='lodging')initMap();});
   window.addEventListener('offline',updateOnline);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DAY_DATES[view])render(true);});
-  render();refreshWeather();
+  let hiddenAt=0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){hiddenAt=Date.now();return;}
+    // back after a while: jump to where we are now; a short switch away keeps the place
+    if(hiddenAt&&Date.now()-hiddenAt>15*60e3)goNow();else if(DAY_DATES[view])render(true);
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted)goNow();});
+  render();scrollToNow();refreshWeather();
 }
 
 tryOpen(codeFromHash()||ls.get(LS_CODE,''),false);
