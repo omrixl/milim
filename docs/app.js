@@ -454,7 +454,12 @@ $('offset').addEventListener('change', e => S.setItem('offset', e.target.value |
   $('offset').value = S.getItem('offset') || '0';
   $('redirectShow').textContent = REDIRECT;
   netPill();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+    // When a new version takes over, reload once so the page and its script match.
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   await finishLoginIfReturning();
   if (new URLSearchParams(location.search).has('demo')) demo(); else poll();
