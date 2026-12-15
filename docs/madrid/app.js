@@ -237,4 +237,5 @@ function start(data){
 }
 
 tryOpen(codeFromHash()||ls.get(LS_CODE,''),false);
+window.addEventListener('hashchange',()=>{if(!D&&codeFromHash())tryOpen(codeFromHash(),true);});
 })();
