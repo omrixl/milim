@@ -3,6 +3,7 @@ import SwiftUI
 /// Manual mode: for flights without internet, and for players other than Spotify.
 struct FlightView: View {
     @EnvironmentObject var player: Player
+    @EnvironmentObject var store: LyricsStore
     @Binding var tab: Tab
 
     var body: some View {
@@ -19,18 +20,105 @@ struct FlightView: View {
                 } else {
                     PlainLyrics(text: s.plain ?? "") { tab = .library }.frame(maxHeight: .infinity)
                 }
-                ProgressRow().padding(.horizontal, 26)
+                ProgressRow().padding(.horizontal, 16)
                 controls.padding(.vertical, 14)
             } else {
-                VStack(alignment: .leading, spacing: 18) {
-                    EmptyCard(icon: "music.note.list", title: "בוחרים שיר ומתחילים יחד",
-                              text: "בלי אינטרנט אני לא יודע מה מתנגן. בוחרים שיר מהשירים השמורים, לוחצים נגן יחד עם תחילת השיר, ומתקנים בלחיצה על השורה ששרים.")
-                    PrimaryButton(title: "לשירים השמורים", icon: "music.note.list", color: Theme.flight) { tab = .library }
-                }
-                .padding(.horizontal, 26).padding(.top, 50)
-                .frame(maxHeight: .infinity, alignment: .top)
+                home
             }
         }
+    }
+
+    /// Before a song is picked: a search, the last saved song ready to start, and the recent ones.
+    private var home: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("טיסה").font(Theme.font(34, .heavy)).foregroundStyle(Theme.text)
+                        Spacer()
+                        if !player.online {
+                            Label("בלי אינטרנט", systemImage: "airplane")
+                                .font(Theme.font(13, .semibold)).foregroundStyle(Theme.flight)
+                                .padding(.horizontal, 13).padding(.vertical, 7)
+                                .background(Theme.flightBg, in: Capsule())
+                        }
+                    }
+                    Text("בוחרים שיר, לוחצים להתחיל, והמילים רצות יחד איתו.")
+                        .font(Theme.font(15)).foregroundStyle(Theme.text3)
+                }
+                .padding(.top, 12)
+
+                Button { tab = .library } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.text3)
+                        Text(store.songs.isEmpty ? "לחפש בין השירים השמורים" : "לחפש בין \(store.songs.count) השירים השמורים")
+                            .font(Theme.font(16)).foregroundStyle(Color(hex: 0xA9C1C9))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16).frame(height: 50)
+                    .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                if let first = store.songs.first {
+                    startCard(first)
+                    let recent = Array(store.songs.dropFirst().prefix(3))
+                    if !recent.isEmpty {
+                        Text("נשמרו לאחרונה").font(Theme.font(19, .bold)).foregroundStyle(Theme.text).padding(.top, 8)
+                        VStack(spacing: 0) {
+                            ForEach(recent) { s in
+                                if s.id != recent.first?.id {
+                                    Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.leading, 62)
+                                }
+                                SongRow(song: s) { player.playManual(s) }
+                            }
+                        }
+                        .seaGroup()
+                    }
+                } else {
+                    EmptyCard(icon: "music.note.list", title: "עוד אין שירים שמורים",
+                              text: "כל שיר שהמילים שלו הופיעו נשמר אוטומטית. אפשר גם להוריד את כל השירים שלך מ-Spotify במסך \"השירים שלי\".")
+                        .padding(.top, 20)
+                    PrimaryButton(title: "לשירים שלי", icon: "music.note.list", color: Theme.flight) { tab = .library }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
+        }
+    }
+
+    private func startCard(_ s: Song) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                Cover(key: s.artist + s.title, url: nil, size: 56, radius: 16)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(s.title).font(Theme.font(19, .bold)).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(s.duration > 0 ? "\(s.artist) · \(LRC.time(s.duration))" : s.artist)
+                        .font(Theme.font(14)).foregroundStyle(Color(hex: 0xA9C1C9)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            TideProgress(progress: 0, height: 52, dot: 12).opacity(0.9)
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                player.playManual(s)
+            } label: {
+                HStack(spacing: 10) {
+                    Text("להתחיל עם השיר").font(Theme.font(17, .bold))
+                    Image(systemName: "play.fill").font(.system(size: 15, weight: .bold)).scaleEffect(x: -1)
+                }
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(Theme.flight, in: Capsule())
+                .shadow(color: Theme.flight.opacity(0.3), radius: 11, y: 8)
+            }
+            .buttonStyle(.plain)
+            Label("שורה לא בזמן? מקישים עליה, והמילים מתיישרות.", systemImage: "hand.tap")
+                .font(Theme.font(13)).foregroundStyle(Theme.text3)
+        }
+        .padding(18)
+        .seaCard(radius: 28)
     }
 
     private var banner: some View {
@@ -60,7 +148,7 @@ struct FlightView: View {
             Button("החלפה") { tab = .library }
                 .font(Theme.font(14, .medium)).foregroundStyle(Theme.accent)
                 .padding(.horizontal, 14).frame(height: 36)
-                .background(Theme.panel, in: Capsule())
+                .background(Theme.glass, in: Capsule())
         }
         .padding(.horizontal, 22)
     }
@@ -74,7 +162,7 @@ struct FlightView: View {
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(Theme.ground)
+                    .foregroundStyle(Theme.onAccent)
                     .frame(width: 78, height: 78)
                     .background(Theme.flight, in: Circle())
                     .shadow(color: Theme.flight.opacity(0.35), radius: 18, y: 6)
@@ -89,7 +177,8 @@ struct FlightView: View {
     private func skip(_ icon: String, _ label: String, _ d: Double) -> some View {
         Button { player.seek(by: d) } label: {
             Image(systemName: icon).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
-                .frame(width: 54, height: 54).background(Theme.panel, in: Circle())
+                .frame(width: 54, height: 54).background(Theme.glass, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

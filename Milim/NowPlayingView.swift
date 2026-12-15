@@ -1,29 +1,5 @@
 import SwiftUI
 
-/// The violet header field with its two circles, as in the design.
-struct FieldBackground: View {
-    var height: CGFloat = 330
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .top) {
-                Theme.field
-                Circle().fill(Theme.circleA).frame(width: 300, height: 300)
-                    .position(x: g.size.width - 60, y: 40)
-                Circle().fill(Theme.circleB).frame(width: 220, height: 220)
-                    .position(x: 40, y: height - 30)
-            }
-            .frame(height: height)
-            .clipped()
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
-                                 startPoint: .top, endPoint: .bottom))
-        }
-        .frame(height: height)
-        .environment(\.layoutDirection, .leftToRight)
-        .ignoresSafeArea(edges: .top)
-        .accessibilityHidden(true)
-    }
-}
-
 struct NowPlayingView: View {
     @EnvironmentObject var player: Player
     @EnvironmentObject var spotify: Spotify
@@ -34,13 +10,12 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            FieldBackground()
             VStack(spacing: 0) {
                 header
                 if let t = player.track {
                     songRow(t).padding(.top, 22)
                     content.frame(maxHeight: .infinity)
-                    ProgressRow().padding(.horizontal, 26).padding(.bottom, 10)
+                    ProgressRow().padding(.horizontal, 16).padding(.bottom, 8)
                 } else {
                     idle.frame(maxHeight: .infinity)
                 }
@@ -68,11 +43,11 @@ struct NowPlayingView: View {
 
     private func songRow(_ t: Track) -> some View {
         HStack(spacing: 16) {
-            Cover(key: t.artist + t.title, url: player.online ? t.imageURL : nil, size: 76, radius: 18)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(t.title).font(Theme.font(24, .heavy)).foregroundStyle(Theme.text).lineLimit(2)
+            Cover(key: t.artist + t.title, url: player.online ? t.imageURL : nil, size: 62, radius: 16)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(t.title).font(Theme.font(26, .heavy)).foregroundStyle(Theme.text).lineLimit(2)
                 Text([t.artist, t.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(Theme.font(15)).foregroundStyle(Theme.text2).lineLimit(1)
+                    .font(Theme.font(15)).foregroundStyle(Color(hex: 0xA9C1C9)).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
@@ -99,7 +74,7 @@ struct NowPlayingView: View {
         default:
             if let s = player.song {
                 if s.hasSynced {
-                    LyricsScroller(lines: s.synced, big: 33, small: 22)
+                    LyricsScroller(lines: s.synced, big: 30, small: 21)
                 } else if s.instrumental {
                     EmptyCard(icon: "pianokeys", title: "שיר בלי מילים", text: "תיהנה מהמוזיקה.")
                         .padding(.horizontal, 26).padding(.top, 40).frame(maxHeight: .infinity, alignment: .top)
@@ -175,14 +150,19 @@ struct LyricsScroller: View {
     @ViewBuilder private func row(_ line: LyricLine) -> some View {
         let i = player.lineIndex
         let isCur = line.id == i
+        let ahead = line.id - i
+        let falloff: [Double] = [1, 0.8, 0.62, 0.46, 0.34, 0.24]
+        let fade = ahead > 0 ? (ahead <= falloff.count ? falloff[ahead - 1] : 0.2) : 1
         let text = line.text.isEmpty ? "♪" : line.text
         HStack(alignment: .top, spacing: 12) {
             if marker {
                 RoundedRectangle(cornerRadius: 2).fill(isCur ? Theme.flight : .clear).frame(width: 4)
             }
             Text(text)
-                .font(Theme.font(isCur ? big : small, isCur ? .heavy : .bold))
-                .foregroundStyle(isCur ? Theme.text : (line.id < i ? Theme.past : Theme.text4))
+                .font(Theme.font(isCur ? big : small, isCur ? .heavy : .semibold))
+                .foregroundStyle(isCur ? Theme.text : (line.id < i ? Theme.past : Theme.next))
+                .opacity(fade)
+                .shadow(color: isCur ? Theme.tide.opacity(0.25) : .clear, radius: 9, y: 2)
                 .lineSpacing(isCur ? 2 : 3)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -219,23 +199,16 @@ struct ProgressRow: View {
         TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
             let d = player.duration
             let p = min(max(player.position(at: ctx.date), 0), max(d, 0))
-            VStack(spacing: 8) {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.14))
-                        Capsule().fill(Theme.accent).frame(width: d > 0 ? g.size.width * p / d : 0)
-                    }
-                }
-                .frame(height: 4)
+            VStack(spacing: 10) {
+                TideProgress(progress: d > 0 ? p / d : 0)
                 HStack {
-                    Text(LRC.time(p))
+                    Text(LRC.time(p)).font(Theme.font(14, .semibold).monospacedDigit()).foregroundStyle(Theme.accent)
                     Spacer()
-                    Text(LRC.time(d))
+                    Text("-" + LRC.time(max(d - p, 0))).font(Theme.font(13).monospacedDigit()).foregroundStyle(Theme.text4)
+                        .environment(\.layoutDirection, .leftToRight)
                 }
-                .font(Theme.font(12).monospacedDigit())
-                .foregroundStyle(Theme.text3)
+                .padding(.horizontal, 6)
             }
-            .environment(\.layoutDirection, .leftToRight)
         }
         .accessibilityHidden(true)
     }
@@ -254,10 +227,11 @@ struct CarToggle: View {
                 Image(systemName: "car.fill").font(.system(size: 15, weight: .semibold))
                 Text("רכב").font(Theme.font(13, .medium))
             }
-            .foregroundStyle(player.carMode ? Theme.ground : .white)
-            .padding(.horizontal, 12)
+            .foregroundStyle(player.carMode ? Color(hex: 0x06261F) : .white)
+            .padding(.horizontal, 13)
             .frame(height: 44)
-            .background(player.carMode ? Theme.sync : Theme.glass, in: Capsule())
+            .background(player.carMode ? Theme.tide : Theme.glass, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(player.carMode ? "מסך הרכב פועל" : "הפעלת מסך הרכב")

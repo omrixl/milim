@@ -54,7 +54,7 @@ const REDIRECT = location.origin + location.pathname;
 const S = localStorage;
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 4000); }
-const PAL = [['#ff8a5c','#ffd36e','#7a2e52'],['#b8b2ff','#3b2a80','#8dffb6'],['#7a2e52','#ff8a5c','#1f1647'],['#3b2a80','#b8b2ff','#ffd36e'],['#8dffb6','#1f1647','#b8b2ff']];
+const PAL = [['#ff9f6b','#ffe2a8','#c94c63'],['#7fe3d4','#d9fbf6','#2b7fa3'],['#ffd27a','#fff1c9','#c9733f'],['#9ec9ff','#eef6ff','#35588f'],['#b7f08a','#f1ffe3','#3d8f5c']];
 function coverHTML(k) { let h = 5381; for (const c of k) h = (h * 33 + c.charCodeAt(0)) % 1000003; const p = PAL[h % PAL.length];
   return `<div class="cover" aria-hidden="true" style="background:${p[0]}"><i style="background:${p[1]}"></i><i style="background:${p[2]}"></i></div>`; }
 function setCover(k) { $('cover').outerHTML = coverHTML(k || 'מילים').replace('class="cover"', 'class="cover" id="cover"'); }
@@ -209,7 +209,8 @@ function tick() {
     const i = lineAt(rec.synced, position() - offset());
     if (i !== st.cur) {
       const nodes = $('lyrics').querySelectorAll('.line');
-      nodes.forEach((n, k) => { n.classList.toggle('cur', k === i); n.classList.toggle('past', k < i); });
+      const FALL = [1, .8, .62, .46, .34, .24];
+      nodes.forEach((n, k) => { n.classList.toggle('cur', k === i); n.classList.toggle('past', k < i); n.style.opacity = k > i ? (FALL[k - i - 1] ?? .2) : ''; });
       const el = nodes[Math.max(i, 0)];
       if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       st.cur = i;
@@ -431,7 +432,7 @@ function demo() {
   document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
   st.mode = 'demo'; st.trackId = 'demo'; document.body.classList.remove('manual'); navOn('btnNow');
   setHeader('שיר הדגמה', 'מילים'); setSrc('הדגמה', true);
-  renderSong({ key: 'demo', title: 'שיר הדגמה', artist: 'מילים', synced: parseLRC(lrc), plain: '' });
+  renderSong({ key: 'demo', title: 'שיר הדגמה', artist: 'מילים', duration: 22, synced: parseLRC(lrc), plain: '' });
   setClock(0, true);
   setTimeout(() => { if (st.mode === 'demo') { setClock(0, true); st.cur = -2; } }, 22000);
 }

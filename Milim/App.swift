@@ -48,7 +48,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Theme.ground.ignoresSafeArea()
+            SeaBackground()
             Group {
                 switch tab {
                 case .now: NowPlayingView(showSettings: $showSettings, tab: $tab)
@@ -76,28 +76,38 @@ struct RootView: View {
 struct TabBar: View {
     @Binding var tab: Tab
     var body: some View {
-        HStack {
-            item(.library, "השירים שלי", "music.note.list")
+        HStack(spacing: 0) {
             item(.now, "מתנגן", "music.note")
+            item(.library, "השירים שלי", "music.note.list")
             item(.flight, "טיסה", "airplane")
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .background(Theme.ground.opacity(0.94).ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+        .padding(6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .background(Color(hex: 0x12303F, alpha: 0.7), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(0.45), radius: 15, y: 10)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 6)
+        .padding(.top, 30)
+        .background(
+            LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground.opacity(0.93)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55))
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        )
     }
 
     private func item(_ t: Tab, _ title: String, _ icon: String) -> some View {
         Button {
             withAnimation(.snappy(duration: 0.25)) { tab = t }
         } label: {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 20, weight: .semibold))
-                Text(title).font(Theme.font(12, tab == t ? .medium : .regular))
+            HStack(spacing: 7) {
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+                Text(title).font(Theme.font(14, tab == t ? .bold : .medium)).lineLimit(1)
             }
-            .foregroundStyle(tab == t ? Theme.text : Theme.text3)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .contentShape(Rectangle())
+            .foregroundStyle(tab == t ? Color(hex: 0x0A2433) : Color(hex: 0xC3D6DC))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(tab == t ? Theme.text : .clear, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(tab == t ? .isSelected : [])
@@ -112,7 +122,7 @@ struct StatusToast: View {
                 .font(Theme.font(14, .medium))
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, 16).padding(.vertical, 11)
-                .background(Theme.panel, in: Capsule())
+                .background(Color(hex: 0x12303F), in: Capsule())
                 .overlay(Capsule().stroke(Theme.hairline))
                 .padding(.top, 8)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -130,13 +140,14 @@ struct Chip: View {
     var text: String
     var dot: Color?
     var body: some View {
-        HStack(spacing: 7) {
-            if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
+        HStack(spacing: 8) {
+            if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
             Text(text).font(Theme.font(13, .medium))
         }
-        .foregroundStyle(Color(hex: 0xE6E2FF))
-        .padding(.horizontal, 12).padding(.vertical, 7)
+        .foregroundStyle(Color(hex: 0xE3EEF1))
+        .padding(.horizontal, 13).padding(.vertical, 7)
         .background(Theme.glass, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
     }
 }
 
@@ -152,6 +163,7 @@ struct RoundIcon: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(tint, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -165,26 +177,30 @@ struct Cover: View {
     var size: CGFloat
     var radius: CGFloat
 
+    // Top color, bottom color, and the light that sits in the sky.
     private static let palettes: [(Color, Color, Color)] = [
-        (Theme.coral, Theme.flight, Theme.plum),
-        (Theme.accent, Theme.circleA, Theme.sync),
-        (Theme.plum, Theme.coral, Theme.circleB),
-        (Theme.circleA, Theme.accent, Theme.flight),
-        (Theme.sync, Theme.circleB, Theme.accent),
+        (Color(hex: 0xFFB36B), Color(hex: 0xE0566B), Color(hex: 0xFFE2A8)),
+        (Color(hex: 0x7FE3D4), Color(hex: 0x2B7FA3), Color(hex: 0xD9FBF6)),
+        (Color(hex: 0xFFD27A), Color(hex: 0xC9733F), Color(hex: 0xFFF1C9)),
+        (Color(hex: 0x9EC9FF), Color(hex: 0x35588F), Color(hex: 0xEEF6FF)),
+        (Color(hex: 0xB7F08A), Color(hex: 0x3D8F5C), Color(hex: 0xF1FFE3)),
     ]
 
     var body: some View {
         let p = Self.palettes[abs(key.hashValueStable) % Self.palettes.count]
         ZStack {
-            p.0
-            Circle().fill(p.1).frame(width: size * 0.8).offset(x: -size * 0.28, y: -size * 0.3)
-            Rectangle().fill(p.2).frame(height: size * 0.4).frame(maxHeight: .infinity, alignment: .bottom)
+            LinearGradient(colors: [p.0, p.1], startPoint: .top, endPoint: .bottom)
+            Circle().fill(p.2).frame(width: size * 0.4).shadow(color: p.2.opacity(0.6), radius: size * 0.12)
+                .offset(x: size * 0.12, y: -size * 0.1)
+            Rectangle().fill(p.1.opacity(0.85)).frame(height: size * 0.36).frame(maxHeight: .infinity, alignment: .bottom)
             if let url {
                 AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
         .accessibilityHidden(true)
     }
 }
@@ -209,9 +225,10 @@ struct PrimaryButton: View {
                 if let icon { Image(systemName: icon).font(.system(size: 16, weight: .bold)) }
                 Text(title).font(Theme.font(16, .bold))
             }
-            .foregroundStyle(Theme.ground)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .foregroundStyle(Theme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(color, in: Capsule())
+            .shadow(color: color.opacity(0.3), radius: 11, y: 8)
         }
         .buttonStyle(.plain)
     }
