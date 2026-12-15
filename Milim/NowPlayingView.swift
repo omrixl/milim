@@ -7,13 +7,15 @@ struct NowPlayingView: View {
     @Binding var showSettings: Bool
     @Binding var tab: Tab
     @State private var showSearch = false
+    @Environment(\.verticalSizeClass) private var vClass
+    private var landscape: Bool { vClass == .compact }
 
     var body: some View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 header
                 if let t = player.track {
-                    songRow(t).padding(.top, 22)
+                    songRow(t).padding(.top, landscape ? 4 : 22)
                     content.frame(maxHeight: .infinity)
                     ProgressRow().padding(.horizontal, 16).padding(.bottom, 8)
                 } else {
@@ -43,9 +45,9 @@ struct NowPlayingView: View {
 
     private func songRow(_ t: Track) -> some View {
         HStack(spacing: 16) {
-            Cover(key: t.artist + t.title, url: player.online ? t.imageURL : nil, size: 62, radius: 16)
+            Cover(key: t.artist + t.title, url: player.online ? t.imageURL : nil, size: landscape ? 44 : 62, radius: landscape ? 12 : 16)
             VStack(alignment: .leading, spacing: 6) {
-                Text(t.title).font(Theme.font(26, .heavy)).foregroundStyle(Theme.text).lineLimit(2)
+                Text(t.title).font(Theme.font(landscape ? 22 : 26, .heavy)).foregroundStyle(Theme.text).lineLimit(landscape ? 1 : 2)
                 Text([t.artist, t.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(Theme.font(15)).foregroundStyle(Color(hex: 0xA9C1C9)).lineLimit(1)
             }
@@ -74,7 +76,7 @@ struct NowPlayingView: View {
         default:
             if let s = player.song {
                 if s.hasSynced {
-                    LyricsScroller(lines: s.synced, big: 30, small: 21)
+                    LyricsScroller(lines: s.synced, big: 32, small: 22)
                 } else if s.instrumental {
                     EmptyCard(icon: "pianokeys", title: "שיר בלי מילים", text: "תיהנה מהמוזיקה.")
                         .padding(.horizontal, 26).padding(.top, 40).frame(maxHeight: .infinity, alignment: .top)

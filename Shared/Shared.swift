@@ -42,7 +42,8 @@ enum Theme {
     static let card = LinearGradient(colors: [Color(hex: 0x1A5266), Color(hex: 0x0F3445)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        Font.custom("Rubik", size: size).weight(weight)
+        // Everything is drawn 20% larger than the design sizes, for reading at a glance.
+        Font.custom("Rubik", size: (size * 1.2).rounded()).weight(weight)
     }
 }
 
