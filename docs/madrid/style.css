@@ -101,3 +101,5 @@ main{padding:0 14px;max-width:760px;margin:0 auto}
 .err{color:#ff9b9b;min-height:1.4em}
 @media (min-width:700px){.cards{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.st{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 12px)}
+.st.next::before{border-style:dashed}
