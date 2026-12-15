@@ -1,5 +1,5 @@
 // Caches the app shell so the app opens with no internet. Lyrics live in IndexedDB.
-const CACHE = 'milim-v5';
+const CACHE = 'milim-v6';
 const SHELL = ['./', './index.html', './app.js', './manifest.json', './icon.svg','./icon-180.png','./icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
