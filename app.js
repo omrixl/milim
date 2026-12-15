@@ -178,7 +178,7 @@ async function spotify(path) {
 
 /* ----- playback clock ----- */
 // mode: 'spotify' (position from Spotify), 'manual' (user-started clock), 'demo'
-const st = { mode: 'spotify', song: null, playing: false, basePos: 0, baseAt: 0, cur: -2, trackId: null };
+const st = { mode: 'spotify', song: null, playing: false, basePos: 0, baseAt: 0, cur: -2, trackId: undefined };
 const offset = () => parseFloat(S.getItem('offset') || '0') || 0;
 const now = () => performance.now() / 1000;
 function position() { return st.playing ? st.basePos + (now() - st.baseAt) : st.basePos; }
@@ -238,6 +238,11 @@ function netPill() {
 window.addEventListener('online', netPill); window.addEventListener('offline', netPill);
 
 /* ----- Spotify polling ----- */
+// Shows why no lyrics are on screen, once per state.
+function status(id, title, msg) {
+  if (st.trackId === id) return;
+  st.trackId = id; setHeader('מילים', title); showMessage(msg);
+}
 async function poll() {
   if (st.mode !== 'spotify') return;
   setSrc('Spotify', !!S.getItem('refresh'));
@@ -248,11 +253,16 @@ async function poll() {
     return;
   }
   let r;
-  try { r = await spotify('/me/player/currently-playing'); } catch (e) { return; }
-  if (r.status === 401) { setHeader('מילים', 'צריך להתחבר מחדש'); return; }
+  try { r = await spotify('/me/player/currently-playing?additional_types=track,episode'); }
+  catch (e) { return status('err', 'לא הצלחתי לשאול את Spotify מה מתנגן', 'בודק שוב בעוד כמה שניות. (' + (e.message || e) + ')'); }
+  if (r.status === 401) return status('401', 'צריך להתחבר מחדש', 'נכנסים ל"הגדרות", לוחצים "להתנתק" ואז "להתחבר ל-Spotify".');
+  if (r.status === 403) return status('403', 'Spotify לא נותן גישה', 'בדרך כלל זה כי החשבון לא מופיע ב-Users and Management של האפליקציה באתר המפתחים של Spotify.');
+  if (r.status === 429) return status('429', 'Spotify מבקש להאט', 'אני מנסה שוב בעוד כמה שניות.');
+  if (r.status !== 200 && r.status !== 204) return status('s' + r.status, 'Spotify החזיר שגיאה', 'קוד ' + r.status + '. אני מנסה שוב בעוד כמה שניות.');
   if (r.status === 204 || !r.json || !r.json.item) {
-    if (st.trackId !== null) { st.trackId = null; setHeader('מילים', 'שום דבר לא מתנגן ב-Spotify'); showMessage('כשיתחיל שיר ב-Spotify המילים יופיעו כאן.'); }
-    return;
+    const kind = r.json && r.json.currently_playing_type;
+    if (kind === 'ad') return status('ad', 'פרסומת ב-Spotify', 'המילים יופיעו כשהשיר יתחיל.');
+    return status(null, 'שום דבר לא מתנגן ב-Spotify', 'Spotify לא מדווח על שיר שמתנגן. אם שיר מתנגן, כדאי לבדוק שהוא לא ב"הפעלה פרטית" (Private session) ולהשהות ולהפעיל אותו שוב.');
   }
   const j = r.json, it = j.item;
   // position as of the moment the answer arrived
@@ -262,7 +272,7 @@ async function poll() {
     const artist = (it.artists || []).map(a => a.name).join(', ');
     setHeader(it.name, artist);
     showMessage('מחפש מילים…');
-    const rec = await findLyrics({ title: it.name, artist: (it.artists[0] || {}).name || artist, album: it.album && it.album.name, duration: it.duration_ms / 1000, spotifyId: it.id });
+    const rec = await findLyrics({ title: it.name, artist: ((it.artists || [])[0] || {}).name || artist || (it.show && it.show.name) || '', album: it.album && it.album.name, duration: it.duration_ms / 1000, spotifyId: it.id });
     if (st.trackId === it.id) renderSong(rec);
   }
 }
