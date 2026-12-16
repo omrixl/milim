@@ -56,6 +56,16 @@ async function tryOpen(code,typed){
 /* ---------- app ---------- */
 let D, PH, view;
 const MAD_TZ='Europe/Madrid';
+function placeOf(s){
+  if(s.place)return s.place;
+  const n=s.nav&&s.nav[0];if(!n)return '';
+  try{return new URL(n[1]).searchParams.get('destination')||'';}catch(e){return '';}
+}
+function titleHtml(s){
+  const q=placeOf(s);
+  if(!q)return esc(s.title);
+  return '<a class="place" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(s.title)+'</a>';
+}
 function madridNow(){
   const t=/[#&]at=(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(location.hash);if(t)return {date:t[1],min:+t[2]*60+(+t[3])};
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:MAD_TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));
@@ -127,7 +137,7 @@ function dayHtml(day){
     const ls_=(s.nav||[]).map(n=>link(n[0],n[1],'nav-link')).concat((s.links||[]).map(n=>link(n[0],n[1])));
     if(ls_.length)body+='<div class="links">'+ls_.join('')+'</div>';
     h+='<li class="'+cls+'"><div class="tm">'+esc(s.tm)+(s.end?' <span>עד '+esc(s.end)+'</span>':'')+(cls.includes('now')?' <span>· עכשיו</span>':cls.includes('next')?' <span>· הבא</span>':'')+'</div>'+
-      '<details'+(cls.includes('now')?' open':'')+'><summary><h3>'+esc(s.title)+'</h3>'+(s.route?'<p class="route">'+esc(s.route)+'</p>':'')+(s.tag?'<span class="'+tagCls(s.tag)+'">'+esc(s.tag)+'</span>':'')+'</summary>'+
+      '<details'+(cls.includes('now')?' open':'')+'><summary><h3>'+titleHtml(s)+'</h3>'+(s.route?'<p class="route">'+esc(s.route)+'</p>':'')+(s.tag?'<span class="'+tagCls(s.tag)+'">'+esc(s.tag)+'</span>':'')+'</summary>'+
       (body?'<div class="body">'+body+'</div>':'')+'</details></li>';
   });
   h+='</ol><section class="block"><h2>הערות</h2>';
