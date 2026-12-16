@@ -116,7 +116,8 @@ function dayHtml(day){
   day.stops.forEach((s,i)=>{
     let cls='st';
     if(isToday){
-      const a=toMin(s.tm), next=day.stops[i+1], b=toMin(s.end)!=null?toMin(s.end):(next?toMin(next.tm):null);
+      const late=x=>x!=null&&i>0&&x<300?x+1440:x;
+      const a=late(toMin(s.tm)), next=day.stops[i+1], b=late(toMin(s.end)!=null?toMin(s.end):(next?toMin(next.tm):null));
       if(a!=null){if(b!=null&&b>a&&now.min>=b)cls+=' past';else if(now.min>=a&&(b==null||b<=a||now.min<b))cls+=' now';}
       if(!cls.includes('now')&&!h.includes('class="st now')&&!h.includes('class="st next')&&a!=null&&a>now.min)cls+=' next';
     }
