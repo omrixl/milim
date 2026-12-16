@@ -191,8 +191,10 @@ function diningHtml(){
 function moreHtml(){
   const done=ls.get(LS_TASKS,{});
   const n=D.TASKS.filter(t=>done[t[0]]).length;
-  let h='<section class="block"><h2>מה נשאר לסגור</h2><p class="note">'+n+' מתוך '+D.TASKS.length+'</p><ul class="tasklist">'+
-    D.TASKS.map(t=>'<li><label class="'+(done[t[0]]?'done':'')+'"><input type="checkbox" data-task="'+esc(t[0])+'"'+(done[t[0]]?' checked':'')+'><span>'+esc(t[1])+'</span></label></li>').join('')+'</ul></section>';
+  const open=D.TASKS.filter(t=>!done[t[0]]);
+  let h='<section class="block"><h2>מה נשאר לסגור</h2>'+(open.length?'<ul class="tasklist">'+
+    open.map(t=>'<li><label><input type="checkbox" data-task="'+esc(t[0])+'"><span>'+esc(t[1])+'</span></label></li>').join('')+'</ul>':'<p class="note">הכול סגור.</p>')+
+    (n?'<p class="note">'+n+' הושלמו והוסרו מהרשימה. <button type="button" class="ghost" data-restore="1">החזרה</button></p>':'')+'</section>';
   h+='<section class="block"><h2>הזמנות מאושרות</h2><ul class="bookings">'+D.BOOKINGS.map(b=>'<li><span>'+esc(b[0])+'</span><span>'+esc(b[1])+'</span></li>').join('')+'</ul></section>';
   h+='<section class="block"><h2>מקורות לתחבורה ולתאריכים</h2><p class="note">'+esc(D.SOURCES.text)+'</p><div class="links">'+D.SOURCES.links.map(l=>link(l[0],l[1])).join('')+'</div></section>';
   return h;
@@ -238,6 +240,7 @@ function start(data){
       ds.forEach(d=>d.open=open);e.target.textContent=open?'סגירת כל הפרטים':'פתיחת כל הפרטים';
     }
   });
+  APP.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.restore){ls.set(LS_TASKS,{});render(true);}});
   APP.addEventListener('change',e=>{
     const t=e.target.dataset&&e.target.dataset.task;if(!t)return;
     const done=ls.get(LS_TASKS,{});done[t]=e.target.checked;ls.set(LS_TASKS,done);render(true);
