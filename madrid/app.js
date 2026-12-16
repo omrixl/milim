@@ -172,19 +172,26 @@ function initMap(){
 
 function diningHtml(){
   const W=D.CRIT.reduce((a,c)=>a+c[1],0);
-  const rows=D.DINING.map(r=>({r,score:Math.round(10*r[6].reduce((a,v,i)=>a+v*D.CRIT[i][1],0)/W)})).sort((a,b)=>b.score-a.score);
-  let h='<section class="day-head"><h2>מסעדות וברים</h2><p>מדורגים לפי התאמה</p></section><div class="cards">';
-  rows.forEach(({r,score},i)=>{
+  const DAYN=[['רביעי','יום רביעי · 16.12'],['חמישי','יום חמישי · 17.12'],['שישי','יום שישי · 18.12'],['שבת','יום שבת · 19.12'],['ראשון','יום ראשון · 20.12']];
+  const dayOf=tag=>{for(let i=0;i<DAYN.length;i++)if(tag.includes(DAYN[i][0]))return i;return 99;};
+  const tmOf=tag=>{const m=/(\d{1,2}):(\d\d)/.exec(tag);return m?+m[1]*60+(+m[2]):9999;};
+  const rows=D.DINING.map(r=>({r,score:Math.round(10*r[6].reduce((a,v,i)=>a+v*D.CRIT[i][1],0)/W),day:dayOf(r[1]),ok:/מאושר/.test(r[1])?0:1,tm:tmOf(r[1])}))
+    .sort((a,b)=>a.day-b.day||a.ok-b.ok||a.tm-b.tm||b.score-a.score);
+  let h='<section class="day-head"><h2>מסעדות וברים</h2><p>לפי סדר הימים. בכל יום ההזמנה המאושרת קודם.</p></section>';
+  let cur=-1;
+  rows.forEach(({r,score,day})=>{
+    if(day!==cur){if(cur!==-1)h+='</div>';cur=day;h+='<h3 class="dining-day">'+(day===99?'בלי יום קבוע':DAYN[day][1])+'</h3><div class="cards">';}
     const [name,tag,note,url,extra,photo,vals,google,price,rSrc,pSrc]=r;
     const ls_=[link('פרטים והזמנות',url),link('Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(name+', Madrid'),'nav-link'),link('מקור הדירוג',rSrc),link('מקור המחיר',pSrc)];
     if(extra)ls_.push(link('עוד',extra));
     const src=photoSrc(photo);
     h+='<article class="card">'+(src?'<img loading="lazy" alt="'+esc(name)+'" src="'+esc(src)+'" onerror="this.remove()">':'')+'<div class="in"><div class="kicker">'+esc(tag)+'</div>'+
-     '<h3><span class="rank">'+(i+1)+'</span>'+esc(name)+'</h3><div class="price">'+esc(price)+' לאדם</div><div class="g">דירוג Google: '+esc(google)+'</div>'+
+     '<h3>'+esc(name)+'</h3><div class="price">'+esc(price)+' לאדם</div><div class="g">דירוג Google: '+esc(google)+'</div>'+
      '<p>'+esc(note)+'</p><details><summary>התאמה '+score+'/100</summary><div class="g">'+D.CRIT.map((c,j)=>esc(c[0])+' '+vals[j]+'/10').join(' · ')+'</div></details>'+
      '<div class="links">'+ls_.join('')+'</div></div></article>';
   });
-  h+='</div><p class="note">משקל בציון: '+D.CRIT.map(c=>esc(c[0])+' '+(Math.round(c[1]/W*1000)/10)+'%').join(' · ')+'</p>';
+  if(cur!==-1)h+='</div>';
+  h+='<p class="note">משקל בציון: '+D.CRIT.map(c=>esc(c[0])+' '+(Math.round(c[1]/W*1000)/10)+'%').join(' · ')+'</p>';
   return h;
 }
 
@@ -202,7 +209,7 @@ function moreHtml(){
 
 function navHtml(){
   const days=D.DAYS.map(d=>'<button type="button" data-view="'+d.id+'"'+(view===d.id?' aria-current="true"':'')+'><b>'+esc(DAY_DATES[d.id].slice(8))+'</b><span>'+esc(d.short.split(' ')[0])+'</span></button>').join('');
-  const ex=[['lodging','לינה','⌂'],['dining','אוכל','✦'],['more','עוד','⋯']].map(x=>'<button type="button" data-view="'+x[0]+'"'+(view===x[0]?' aria-current="true"':'')+'><b>'+x[2]+'</b><span>'+x[1]+'</span></button>').join('');
+  const ex=[['dining','אוכל','✦'],['more','עוד','⋯']].map(x=>'<button type="button" data-view="'+x[0]+'"'+(view===x[0]?' aria-current="true"':'')+'><b>'+x[2]+'</b><span>'+x[1]+'</span></button>').join('');
   return '<nav class="nav" aria-label="ניווט"><div class="nav-inner">'+days+'<span class="sep"></span>'+ex+'</div></nav>';
 }
 
@@ -210,7 +217,7 @@ function render(keepScroll){
   const y=window.scrollY;
   let main;
   const day=D.DAYS.find(d=>d.id===view);
-  if(day)main=dayHtml(day);else if(view==='lodging')main=lodgingHtml();else if(view==='dining')main=diningHtml();else main=moreHtml();
+  if(day)main=dayHtml(day);else if(view==='lodging'){view=defaultView();main=dayHtml(D.DAYS.find(d=>d.id===view));}else if(view==='dining')main=diningHtml();else main=moreHtml();
   APP.innerHTML=heroHtml()+'<main>'+main+'</main>'+navHtml();
   updateOnline();
   if(view==='lodging')initMap();
