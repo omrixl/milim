@@ -104,3 +104,4 @@ main{padding:0 14px;max-width:760px;margin:0 auto}
 .st{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 12px)}
 .st.next::before{border-style:dashed}
 .dining-day{margin:22px 2px 0;font-size:1.05rem;color:var(--gold)}
+summary h3 a.place{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
